@@ -480,11 +480,14 @@
 
     function formatMonthInfo(ym) {
       const [y, m] = ym.split('-').map(Number);
-      const nextYm = addMonths(ym, 1);
-      const [, nm] = nextYm.split('-').map(Number);
+      const prevYm = addMonths(ym, -1);
+      const [, pm] = prevYm.split('-').map(Number);
+      const closeDay = Number(state.config.closingDay || 4);
+      const startDay = String(closeDay + 1).padStart(2, '0');
+      const endDay = String(closeDay).padStart(2, '0');
       return {
         short: `${PT_MONTHS[m - 1]}/${String(y).slice(-2)}`,
-        sub: `Pago ${PT_MONTHS[nm - 1]}`
+        sub: `${startDay}/${PT_MONTHS[pm - 1].toLowerCase()}–${endDay}/${PT_MONTHS[m - 1].toLowerCase()}`
       };
     }
 
@@ -495,9 +498,11 @@
     function computeMonthsOrder() {
       const now = new Date();
       const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const closeDay = Number(state.config.closingDay || 4);
+      const openYm = now.getDate() > closeDay ? addMonths(ym, 1) : ym;
       MONTHS_ORDER = Array.from({ length: 6 }, (_, i) => addMonths(ym, i));
       if (!state.selectedMonth || !MONTHS_ORDER.includes(state.selectedMonth)) {
-        state.selectedMonth = MONTHS_ORDER[0];
+        state.selectedMonth = openYm;
       }
     }
 
