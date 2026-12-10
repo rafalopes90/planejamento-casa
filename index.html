@@ -15,7 +15,12 @@
     };
   </script>
   <style>
-    * { -webkit-tap-highlight-color: transparent; }
+    html, body {
+      -webkit-text-size-adjust: 100%;
+      overflow-x: hidden;
+      max-width: 100vw;
+    }
+    * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     .fade-in { animation: fadeIn 0.22s ease-out; }
     @keyframes fadeIn {
@@ -99,54 +104,53 @@
       <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="month-pills"></div>
 
       <!-- Semáforo do Custo Variável -->
-      <div id="variable-card" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm transition-colors">
-        <div class="flex items-start justify-between gap-2 mb-2">
-          <div>
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Custo Variável + Parcelas</span>
-            <div class="flex items-baseline gap-2 mt-0.5">
-              <span id="var-spent" class="text-2xl font-bold tabular-nums">R$ 0,00</span>
-              <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">de <span id="var-limit-lbl">R$ 1.200,00</span></span>
-            </div>
-          </div>
-          <span id="var-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"></span>
+      <div id="variable-card" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm transition-colors">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Custo Variável + Parcelas</span>
+          <span id="var-badge" class="text-[11px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0"></span>
         </div>
 
-        <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-950 overflow-hidden border border-slate-200 dark:border-slate-800 my-2.5">
+        <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span id="var-spent" class="text-xl sm:text-2xl font-bold tabular-nums">R$ 0,00</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">de <span id="var-limit-lbl">R$ 1.200,00</span></span>
+        </div>
+
+        <div class="w-full h-2.5 sm:h-3 rounded-full bg-slate-100 dark:bg-slate-950 overflow-hidden border border-slate-200 dark:border-slate-800 my-2.5">
           <div id="var-bar" class="h-full rounded-full bar-fill" style="width: 0%"></div>
         </div>
 
-        <div class="flex items-center justify-between text-xs">
+        <div class="flex items-center justify-between text-xs gap-2">
           <span id="var-pct" class="font-medium tabular-nums">0% do teto</span>
-          <span id="var-remaining" class="font-semibold tabular-nums"></span>
+          <span id="var-remaining" class="font-semibold tabular-nums text-right"></span>
         </div>
       </div>
 
       <!-- Última Instância: Saldo Geral Livre -->
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-2">
-          <div>
-            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Última Instância • Saldo Livre</span>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Entradas − Invest. − Fixos − Variáveis</p>
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="min-w-0">
+            <span class="block text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">Última Instância • Saldo Livre</span>
+            <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">Entradas − Invest. − Fixos − Variáveis</p>
           </div>
-          <div id="overall-balance" class="text-xl font-bold tabular-nums">R$ 0,00</div>
+          <div id="overall-balance" class="text-lg sm:text-xl font-bold tabular-nums shrink-0">R$ 0,00</div>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800 text-xs">
-          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
-            <span class="text-slate-500 dark:text-slate-400">Entradas</span>
-            <span id="ov-income" class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">R$ 0</span>
+        <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Entradas</span>
+            <span id="ov-income" class="block text-xs sm:text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400 truncate">R$ 0</span>
           </div>
-          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
-            <span class="text-slate-500 dark:text-slate-400">Invest. (<span id="ov-invest-pct">30</span>%)</span>
-            <span id="ov-invest" class="font-semibold tabular-nums text-blue-600 dark:text-blue-400">R$ 0</span>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Invest. (<span id="ov-invest-pct">30</span>%)</span>
+            <span id="ov-invest" class="block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate">R$ 0</span>
           </div>
-          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
-            <span class="text-slate-500 dark:text-slate-400">Fixos</span>
-            <span id="ov-fixed" class="font-semibold tabular-nums">R$ 0</span>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Fixos</span>
+            <span id="ov-fixed" class="block text-xs sm:text-sm font-semibold tabular-nums truncate">R$ 0</span>
           </div>
-          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
-            <span class="text-slate-500 dark:text-slate-400">Variáveis</span>
-            <span id="ov-var" class="font-semibold tabular-nums">R$ 0</span>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Variáveis</span>
+            <span id="ov-var" class="block text-xs sm:text-sm font-semibold tabular-nums truncate">R$ 0</span>
           </div>
         </div>
       </div>
