@@ -558,6 +558,7 @@
     function logout() {
       sessionPassword = '';
       localStorage.removeItem('pc_password');
+      localStorage.removeItem('pc_cached_data');
       document.getElementById('login-password').value = '';
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('bottom-nav').classList.add('hidden');
@@ -565,10 +566,19 @@
       toggleUrlInput(!apiUrl);
     }
 
+    function saveLocalCache() {
+      localStorage.setItem('pc_cached_data', JSON.stringify({
+        config: state.config,
+        fixedBills: state.fixedBills,
+        variables: state.variables,
+      }));
+    }
+
     function applyServerData(data) {
       state.config = data.config;
       state.fixedBills = data.fixedBills;
       state.variables = data.variables;
+      saveLocalCache();
       computeMonthsOrder();
     }
 
@@ -793,44 +803,36 @@
         return;
       }
 
-      const btn = document.getElementById('save-purchase-btn');
-      btn.disabled = true;
-      btn.textContent = 'Salvando na planilha...';
+      const startYm = getStartYmFromDate(dateStr);
+      const perMonth = Number((total / count).toFixed(2));
+      const tempId = 'tmp_' + Date.now();
 
-      try {
-        const startYm = getStartYmFromDate(dateStr);
-        const res = await callApi('addVariable', {
-          name: desc,
-          perMonth: Number((total / count).toFixed(2)),
-          startYm,
-          count
-        });
-        applyServerData(res.data);
-        document.getElementById('in-desc').value = '';
-        document.getElementById('in-amount').value = '';
-        updateSimPreview();
-        if (MONTHS_ORDER.includes(startYm)) state.selectedMonth = startYm;
-        switchTab('overview');
-        renderAll();
-        showToast('Compra salva na planilha!');
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar na Planilha';
-      }
+      // Atualização instantânea na tela
+      state.variables.unshift({ id: tempId, name: desc, perMonth, startYm, count });
+      saveLocalCache();
+      document.getElementById('in-desc').value = '';
+      document.getElementById('in-amount').value = '';
+      updateSimPreview();
+      if (MONTHS_ORDER.includes(startYm)) state.selectedMonth = startYm;
+      switchTab('overview');
+      renderAll();
+      showToast('Salvo! Sincronizando...');
+
+      callApi('addVariable', { name: desc, perMonth, startYm, count })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     async function deleteVarItem(id) {
       if (!confirm('Remover este lançamento da planilha?')) return;
-      try {
-        const res = await callApi('deleteVariable', { id });
-        applyServerData(res.data);
-        renderAll();
-        showToast('Lançamento removido!');
-      } catch (err) {
-        showToast(err.message, true);
-      }
+      state.variables = state.variables.filter(v => String(v.id) !== String(id));
+      saveLocalCache();
+      renderAll();
+      showToast('Removido!');
+
+      callApi('deleteVariable', { id })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     function openEditVarModal(id) {
@@ -860,22 +862,21 @@
         return;
       }
 
-      const btn = document.getElementById('save-edit-var-btn');
-      btn.disabled = true;
-      btn.textContent = 'Salvando...';
-
-      try {
-        const res = await callApi('updateVariable', { id, name, perMonth, startYm, count });
-        applyServerData(res.data);
-        closeEditVarModal();
-        renderAll();
-        showToast('Lançamento atualizado!');
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar Alterações';
+      const item = state.variables.find(v => String(v.id) === String(id));
+      if (item) {
+        item.name = name;
+        item.perMonth = perMonth;
+        item.count = count;
+        item.startYm = startYm;
       }
+      saveLocalCache();
+      closeEditVarModal();
+      renderAll();
+      showToast('Atualizado!');
+
+      callApi('updateVariable', { id, name, perMonth, startYm, count })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     async function deleteFromEditModal() {
@@ -936,24 +937,18 @@
         return;
       }
 
-      const btn = document.getElementById('save-fixed-btn');
-      btn.disabled = true;
-      btn.textContent = 'Salvando na planilha...';
+      const tempId = 'tmp_' + Date.now();
+      state.fixedBills.push({ id: tempId, name, amount, editable: true });
+      saveLocalCache();
+      document.getElementById('in-fixed-desc').value = '';
+      document.getElementById('in-fixed-amount').value = '';
+      switchTab('overview');
+      renderAll();
+      showToast('Salvo! Sincronizando...');
 
-      try {
-        const res = await callApi('addFixedBill', { name, amount });
-        applyServerData(res.data);
-        document.getElementById('in-fixed-desc').value = '';
-        document.getElementById('in-fixed-amount').value = '';
-        switchTab('overview');
-        renderAll();
-        showToast('Custo fixo salvo na planilha!');
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar Custo Fixo na Planilha';
-      }
+      callApi('addFixedBill', { name, amount })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     function openEditFixedModal(id) {
@@ -979,36 +974,33 @@
         return;
       }
 
-      const btn = document.getElementById('save-edit-fixed-btn');
-      btn.disabled = true;
-      btn.textContent = 'Salvando...';
-
-      try {
-        const res = await callApi('updateFixedBill', { id, name, amount });
-        applyServerData(res.data);
-        closeEditFixedModal();
-        renderAll();
-        showToast('Custo fixo atualizado!');
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar Alterações';
+      const item = state.fixedBills.find(b => String(b.id) === String(id));
+      if (item) {
+        item.name = name;
+        item.amount = amount;
       }
+      saveLocalCache();
+      closeEditFixedModal();
+      renderAll();
+      showToast('Atualizado!');
+
+      callApi('updateFixedBill', { id, name, amount })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     async function deleteFromEditFixedModal() {
       const id = document.getElementById('edit-fixed-id').value;
       if (!confirm('Remover este custo fixo da planilha?')) return;
-      try {
-        const res = await callApi('deleteFixedBill', { id });
-        applyServerData(res.data);
-        closeEditFixedModal();
-        renderAll();
-        showToast('Custo fixo removido!');
-      } catch (err) {
-        showToast(err.message, true);
-      }
+      state.fixedBills = state.fixedBills.filter(b => String(b.id) !== String(id));
+      saveLocalCache();
+      closeEditFixedModal();
+      renderAll();
+      showToast('Removido!');
+
+      callApi('deleteFixedBill', { id })
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     function renderSettings() {
@@ -1021,28 +1013,23 @@
     }
 
     async function saveConfigToSheet() {
-      const btn = document.getElementById('save-cfg-btn');
-      btn.disabled = true;
-      btn.textContent = 'Salvando...';
-      try {
-        const payload = {
-          varLimit: parseFloat(document.getElementById('cfg-var-limit').value) || 1200,
-          closingDay: parseInt(document.getElementById('cfg-closing-day').value, 10) || 4,
-          warnPct: parseInt(document.getElementById('cfg-warn-pct').value, 10) || 80,
-          investPct: parseFloat(document.getElementById('cfg-invest-pct').value) || 30,
-          salary: parseFloat(document.getElementById('cfg-salary').value) || 0,
-          va: parseFloat(document.getElementById('cfg-va').value) || 0,
-        };
-        const res = await callApi('saveConfig', payload);
-        applyServerData(res.data);
-        renderAll();
-        showToast('Metas salvas na planilha!');
-      } catch (err) {
-        showToast(err.message, true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Salvar Metas';
-      }
+      const payload = {
+        varLimit: parseFloat(document.getElementById('cfg-var-limit').value) || 1200,
+        closingDay: parseInt(document.getElementById('cfg-closing-day').value, 10) || 4,
+        warnPct: parseInt(document.getElementById('cfg-warn-pct').value, 10) || 80,
+        investPct: parseFloat(document.getElementById('cfg-invest-pct').value) || 30,
+        salary: parseFloat(document.getElementById('cfg-salary').value) || 0,
+        va: parseFloat(document.getElementById('cfg-va').value) || 0,
+      };
+      state.config = { ...state.config, ...payload };
+      saveLocalCache();
+      computeMonthsOrder();
+      renderAll();
+      showToast('Metas salvas! Sincronizando...');
+
+      callApi('saveConfig', payload)
+        .then(res => { applyServerData(res.data); renderAll(); })
+        .catch(err => { showToast(err.message, true); refreshData(); });
     }
 
     function switchTab(tab) {
@@ -1065,7 +1052,7 @@
       updateSimPreview();
     }
 
-    // Initialize login screen state and auto-login if saved
+    // Initialize login screen state and instant cache-first auto-login
     async function initApp() {
       if (apiUrl) {
         document.getElementById('login-api-url').value = apiUrl;
@@ -1075,6 +1062,24 @@
       if (apiUrl && savedPass) {
         sessionPassword = savedPass;
         document.getElementById('login-screen').classList.add('hidden');
+
+        const cachedRaw = localStorage.getItem('pc_cached_data');
+        if (cachedRaw) {
+          try {
+            applyServerData(JSON.parse(cachedRaw));
+            document.getElementById('app-screen').classList.remove('hidden');
+            document.getElementById('bottom-nav').classList.remove('hidden');
+            document.getElementById('in-date').value = new Date().toISOString().split('T')[0];
+            renderAll();
+            // Atualiza em segundo plano silenciosamente
+            callApi('getData').then(res => {
+              applyServerData(res.data);
+              renderAll();
+            }).catch(() => {});
+            return;
+          } catch (_) {}
+        }
+
         document.getElementById('loading-screen').classList.remove('hidden');
         try {
           const res = await callApi('getData');
