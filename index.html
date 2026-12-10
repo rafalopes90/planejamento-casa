@@ -1052,11 +1052,35 @@
       updateSimPreview();
     }
 
-    // Initialize login screen state
-    if (apiUrl) {
-      document.getElementById('login-api-url').value = apiUrl;
-      toggleUrlInput(false);
+    // Initialize login screen state and auto-login if saved
+    async function initApp() {
+      if (apiUrl) {
+        document.getElementById('login-api-url').value = apiUrl;
+        toggleUrlInput(false);
+      }
+      const savedPass = localStorage.getItem('pc_password');
+      if (apiUrl && savedPass) {
+        sessionPassword = savedPass;
+        const btn = document.getElementById('login-btn');
+        btn.disabled = true;
+        btn.textContent = 'Carregando...';
+        try {
+          const res = await callApi('getData');
+          applyServerData(res.data);
+          document.getElementById('login-screen').classList.add('hidden');
+          document.getElementById('app-screen').classList.remove('hidden');
+          document.getElementById('bottom-nav').classList.remove('hidden');
+          document.getElementById('in-date').value = new Date().toISOString().split('T')[0];
+          renderAll();
+        } catch (err) {
+          localStorage.removeItem('pc_password');
+          sessionPassword = '';
+          btn.disabled = false;
+          btn.textContent = 'Entrar';
+        }
+      }
     }
+    initApp();
   </script>
 </body>
 </html>
