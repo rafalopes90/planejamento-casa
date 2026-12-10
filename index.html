@@ -37,6 +37,12 @@
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all"></div>
 
+  <!-- Loading Screen (when auto-logging in) -->
+  <div id="loading-screen" class="hidden min-h-screen flex flex-col items-center justify-center p-4 gap-3 fade-in">
+    <div class="w-14 h-14 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center text-2xl animate-pulse">🏠</div>
+    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Carregando sua planilha...</p>
+  </div>
+
   <!-- Login Screen -->
   <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl fade-in">
@@ -1059,13 +1065,12 @@
       const savedPass = localStorage.getItem('pc_password');
       if (apiUrl && savedPass) {
         sessionPassword = savedPass;
-        const btn = document.getElementById('login-btn');
-        btn.disabled = true;
-        btn.textContent = 'Carregando...';
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('loading-screen').classList.remove('hidden');
         try {
           const res = await callApi('getData');
           applyServerData(res.data);
-          document.getElementById('login-screen').classList.add('hidden');
+          document.getElementById('loading-screen').classList.add('hidden');
           document.getElementById('app-screen').classList.remove('hidden');
           document.getElementById('bottom-nav').classList.remove('hidden');
           document.getElementById('in-date').value = new Date().toISOString().split('T')[0];
@@ -1073,8 +1078,8 @@
         } catch (err) {
           localStorage.removeItem('pc_password');
           sessionPassword = '';
-          btn.disabled = false;
-          btn.textContent = 'Entrar';
+          document.getElementById('loading-screen').classList.add('hidden');
+          document.getElementById('login-screen').classList.remove('hidden');
         }
       }
     }
