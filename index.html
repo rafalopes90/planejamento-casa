@@ -88,10 +88,6 @@
         </p>
       </div>
       <div class="flex items-center gap-2">
-        <button onclick="refreshData()" title="Atualizar dados da planilha"
-          class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sm hover:border-blue-500 transition-colors">
-          🔄
-        </button>
         <button onclick="logout()" title="Bloquear app"
           class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sm hover:border-rose-500 transition-colors">
           🔒
@@ -527,6 +523,7 @@
       try {
         const res = await callApi('getData');
         localStorage.setItem('pc_api_url', apiUrl);
+        localStorage.setItem('pc_password', sessionPassword);
         applyServerData(res.data);
         document.getElementById('login-screen').classList.add('hidden');
         document.getElementById('app-screen').classList.remove('hidden');
@@ -545,6 +542,7 @@
 
     function logout() {
       sessionPassword = '';
+      localStorage.removeItem('pc_password');
       document.getElementById('login-password').value = '';
       document.getElementById('app-screen').classList.add('hidden');
       document.getElementById('bottom-nav').classList.add('hidden');
