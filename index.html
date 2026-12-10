@@ -155,14 +155,20 @@
         </div>
       </div>
 
-      <!-- Variáveis e Parcelas no Mês -->
-      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
-          <h2 class="text-sm font-semibold">Variáveis e Parcelas no Mês</h2>
-          <button onclick="switchTab('add')" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">+ Nova compra</button>
+      <!-- Variáveis e Parcelas no Mês Accordion -->
+      <details class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm group">
+        <summary class="flex items-center justify-between cursor-pointer list-none text-sm font-semibold">
+          <span>Variáveis e Parcelas (<span id="var-count">0</span>)</span>
+          <span class="text-xs font-normal text-slate-500 group-open:hidden">Ver lista ▾</span>
+          <span class="text-xs font-normal text-slate-500 hidden group-open:inline">Ocultar ▴</span>
+        </summary>
+        <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <div class="flex justify-end mb-2">
+            <button onclick="switchTab('add'); setAddType('var');" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">+ Nova compra</button>
+          </div>
+          <div id="month-var-list" class="space-y-2"></div>
         </div>
-        <div id="month-var-list" class="space-y-2"></div>
-      </div>
+      </details>
 
       <!-- Contas Fixas Accordion -->
       <details class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm group">
@@ -681,6 +687,7 @@
       document.getElementById('ov-fixed').textContent = formatBRL(m.fixedTotal);
       document.getElementById('ov-var').textContent = formatBRL(m.varTotal);
 
+      document.getElementById('var-count').textContent = m.activeVars.length;
       const vList = document.getElementById('month-var-list');
       if (m.activeVars.length === 0) {
         vList.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 py-2">Nenhuma parcela ou gasto variável neste mês.</p>`;
