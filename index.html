@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Planejamento de Casa</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .bar-fill { transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased min-h-screen pb-24">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg transition-all"></div>
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-xl fade-in">
+      <div class="text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-blue-500/15 text-blue-600 dark:text-blue-400 flex items-center justify-center mx-auto mb-3 text-2xl">🏠</div>
+        <h1 class="text-xl font-bold tracking-tight">Planejamento de Casa</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Conectado à sua Planilha do Google</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-3.5">
+        <input type="text" name="username" autocomplete="username" value="planejamento-casa" class="hidden" />
+
+        <div id="api-url-wrapper">
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">URL do Google Apps Script</label>
+          <input id="login-api-url" type="url" required placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div id="saved-url-badge" class="hidden flex items-center justify-between bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs">
+          <span class="text-emerald-600 dark:text-emerald-400 font-medium">✓ Planilha conectada</span>
+          <button type="button" onclick="toggleUrlInput(true)" class="text-blue-600 dark:text-blue-400 hover:underline">Alterar URL</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Senha de acesso</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="••••••••••••"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <p id="login-error" class="hidden text-xs text-rose-600 dark:text-rose-400 font-medium"></p>
+
+        <button id="login-btn" type="submit"
+          class="w-full py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+          <span>Entrar</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Container (Hidden until authenticated) -->
+  <div id="app-screen" class="hidden max-w-md mx-auto px-4 pt-4">
+
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-4">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Planejamento de Casa</h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          Cartão fecha dia <span id="hdr-closing-day" class="font-semibold text-slate-800 dark:text-slate-200">4</span>
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="refreshData()" title="Atualizar dados da planilha"
+          class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sm hover:border-blue-500 transition-colors">
+          🔄
+        </button>
+        <button onclick="logout()" title="Bloquear app"
+          class="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-sm hover:border-rose-500 transition-colors">
+          🔒
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="space-y-3.5 fade-in">
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="month-pills"></div>
+
+      <!-- Semáforo do Custo Variável -->
+      <div id="variable-card" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm transition-colors">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Custo Variável + Parcelas</span>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="var-spent" class="text-2xl font-bold tabular-nums">R$ 0,00</span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">de <span id="var-limit-lbl">R$ 1.200,00</span></span>
+            </div>
+          </div>
+          <span id="var-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap"></span>
+        </div>
+
+        <div class="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-950 overflow-hidden border border-slate-200 dark:border-slate-800 my-2.5">
+          <div id="var-bar" class="h-full rounded-full bar-fill" style="width: 0%"></div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <span id="var-pct" class="font-medium tabular-nums">0% do teto</span>
+          <span id="var-remaining" class="font-semibold tabular-nums"></span>
+        </div>
+      </div>
+
+      <!-- Última Instância: Saldo Geral Livre -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <div>
+            <span class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Última Instância • Saldo Livre</span>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Entradas − Invest. − Fixos − Variáveis</p>
+          </div>
+          <div id="overall-balance" class="text-xl font-bold tabular-nums">R$ 0,00</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800 text-xs">
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
+            <span class="text-slate-500 dark:text-slate-400">Entradas</span>
+            <span id="ov-income" class="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">R$ 0</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
+            <span class="text-slate-500 dark:text-slate-400">Invest. (<span id="ov-invest-pct">30</span>%)</span>
+            <span id="ov-invest" class="font-semibold tabular-nums text-blue-600 dark:text-blue-400">R$ 0</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
+            <span class="text-slate-500 dark:text-slate-400">Fixos</span>
+            <span id="ov-fixed" class="font-semibold tabular-nums">R$ 0</span>
+          </div>
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2">
+            <span class="text-slate-500 dark:text-slate-400">Variáveis</span>
+            <span id="ov-var" class="font-semibold tabular-nums">R$ 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Variáveis e Parcelas no Mês -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-sm font-semibold">Variáveis e Parcelas no Mês</h2>
+          <button onclick="switchTab('add')" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">+ Nova compra</button>
+        </div>
+        <div id="month-var-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Contas Fixas Accordion -->
+      <details class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm group">
+        <summary class="flex items-center justify-between cursor-pointer list-none text-sm font-semibold">
+          <span>Contas Fixas (<span id="fixed-count">0</span>)</span>
+          <span class="text-xs font-normal text-slate-500 group-open:hidden">Ver lista ▾</span>
+          <span class="text-xs font-normal text-slate-500 hidden group-open:inline">Ocultar ▴</span>
+        </summary>
+        <div id="month-fixed-list" class="space-y-1.5 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800"></div>
+      </details>
+    </section>
+
+    <!-- TAB 2: LANÇAR -->
+    <section id="tab-add" class="hidden space-y-3.5 fade-in">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <h2 class="text-base font-semibold mb-1">Lançar ou Simular Compra</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Veja o impacto nos próximos meses antes de salvar na planilha.</p>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">O que foi comprado?</label>
+            <input id="in-desc" type="text" placeholder="Ex: Tênis corrida, Mercado, Móvel..."
+              oninput="updateSimPreview()"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Valor TOTAL (R$)</label>
+              <input id="in-amount" type="number" step="0.01" min="0" placeholder="300,00"
+                oninput="updateSimPreview()"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Parcelas</label>
+              <select id="in-installments" onchange="updateSimPreview()"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500">
+                <option value="1">1x (À vista / Fatura)</option>
+                <option value="2">2x</option>
+                <option value="3">3x</option>
+                <option value="4">4x</option>
+                <option value="5">5x</option>
+                <option value="6">6x</option>
+                <option value="8">8x</option>
+                <option value="10">10x</option>
+                <option value="12">12x</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data da compra (fecha dia <span id="sim-closing-lbl">4</span>)</label>
+            <input id="in-date" type="date" onchange="updateSimPreview()"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+            <p id="in-invoice-hint" class="text-xs text-blue-600 dark:text-blue-400 mt-1"></p>
+          </div>
+        </div>
+
+        <div id="sim-preview-box" class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Simulação de Impacto</span>
+            <span id="sim-per-month" class="text-xs font-semibold tabular-nums"></span>
+          </div>
+          <div id="sim-months-list" class="space-y-2"></div>
+        </div>
+
+        <button id="save-purchase-btn" onclick="savePurchase()"
+          class="w-full mt-4 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm active:scale-[0.98] transition-all">
+          Salvar na Planilha
+        </button>
+      </div>
+    </section>
+
+    <!-- TAB 3: PROJEÇÃO -->
+    <section id="tab-projection" class="hidden space-y-3.5 fade-in">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <h2 class="text-base font-semibold mb-1">Projeção dos Próximos 6 Meses</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+          Acompanhe quando as parcelas encerram e liberam espaço no teto de <span id="proj-limit-lbl" class="font-semibold text-slate-800 dark:text-slate-200">R$ 1.200</span>.
+        </p>
+        <div id="projection-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: AJUSTES -->
+    <section id="tab-settings" class="hidden space-y-3.5 fade-in">
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold">Metas e Regras</h2>
+          <button onclick="saveConfigToSheet()" id="save-cfg-btn"
+            class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold active:scale-[0.98] transition-all">
+            Salvar Metas
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Teto Variável (R$)</label>
+            <input id="cfg-var-limit" type="number" step="50"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Fechamento Cartão (Dia)</label>
+            <input id="cfg-closing-day" type="number" min="1" max="28"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Alerta Amarelo (%)</label>
+            <input id="cfg-warn-pct" type="number" min="50" max="99"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Investimentos (%)</label>
+            <input id="cfg-invest-pct" type="number" min="0" max="80"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Salário (R$)</label>
+            <input id="cfg-salary" type="number" step="50"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Vale Alimentação (R$)</label>
+            <input id="cfg-va" type="number" step="50"
+              class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <h3 class="text-sm font-semibold mb-1">Ajuste Rápido de Contas Fixas</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Edite valores que mudam todo mês (ex.: Luz, Água) e toque fora do campo para salvar.</p>
+        <div id="cfg-fixed-list" class="space-y-2"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Sticky Bottom Mobile Navigation -->
+  <nav id="bottom-nav" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800">
+    <div class="max-w-md mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('overview')" id="nav-overview" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
+        <span class="text-base">📊</span>
+        <span>Visão Geral</span>
+      </button>
+      <button onclick="switchTab('add')" id="nav-add" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <span class="text-base">➕</span>
+        <span>Lançar</span>
+      </button>
+      <button onclick="switchTab('projection')" id="nav-projection" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <span class="text-base">📅</span>
+        <span>Projeção</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <span class="text-base">⚙️</span>
+        <span>Ajustes</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const PT_MONTHS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    let sessionPassword = '';
+    let apiUrl = localStorage.getItem('pc_api_url') || '';
+    let MONTHS_ORDER = [];
+
+    const state = {
+      selectedMonth: '',
+      config: { varLimit: 1200, closingDay: 4, warnPct: 80, investPct: 30, salary: 4700, va: 600 },
+      fixedBills: [],
+      variables: [],
+    };
+
+    function showToast(msg, isError = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg ${
+        isError ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
+      }`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2800);
+    }
+
+    function addMonths(ym, delta) {
+      let [y, m] = ym.split('-').map(Number);
+      m += delta;
+      while (m > 12) { m -= 12; y++; }
+      while (m < 1) { m += 12; y--; }
+      return `${y}-${String(m).padStart(2, '0')}`;
+    }
+
+    function monthDiff(startYm, targetYm) {
+      const [sy, sm] = startYm.split('-').map(Number);
+      const [ty, tm] = targetYm.split('-').map(Number);
+      return (ty - sy) * 12 + (tm - sm);
+    }
+
+    function formatMonthInfo(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const nextYm = addMonths(ym, 1);
+      const [, nm] = nextYm.split('-').map(Number);
+      return {
+        short: `${PT_MONTHS[m - 1]}/${String(y).slice(-2)}`,
+        sub: `Pago ${PT_MONTHS[nm - 1]}`
+      };
+    }
+
+    function formatBRL(v) {
+      return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function computeMonthsOrder() {
+      const now = new Date();
+      const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      MONTHS_ORDER = Array.from({ length: 6 }, (_, i) => addMonths(ym, i));
+      if (!state.selectedMonth || !MONTHS_ORDER.includes(state.selectedMonth)) {
+        state.selectedMonth = MONTHS_ORDER[0];
+      }
+    }
+
+    async function callApi(action, payload = {}) {
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ password: sessionPassword, action, payload })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Erro ao comunicar com a planilha');
+      return data;
+    }
+
+    function toggleUrlInput(show) {
+      document.getElementById('api-url-wrapper').classList.toggle('hidden', !show);
+      document.getElementById('saved-url-badge').classList.toggle('hidden', show);
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('login-error');
+      const btn = document.getElementById('login-btn');
+      errEl.classList.add('hidden');
+
+      const inputUrl = document.getElementById('login-api-url').value.trim();
+      if (inputUrl) apiUrl = inputUrl;
+      sessionPassword = document.getElementById('login-password').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Conectando...';
+
+      try {
+        const res = await callApi('getData');
+        localStorage.setItem('pc_api_url', apiUrl);
+        applyServerData(res.data);
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('app-screen').classList.remove('hidden');
+        document.getElementById('bottom-nav').classList.remove('hidden');
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('in-date').value = today;
+        renderAll();
+      } catch (err) {
+        errEl.textContent = err.message || 'Senha incorreta ou URL inválida.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Entrar';
+      }
+    }
+
+    function logout() {
+      sessionPassword = '';
+      document.getElementById('login-password').value = '';
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('bottom-nav').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      toggleUrlInput(!apiUrl);
+    }
+
+    function applyServerData(data) {
+      state.config = data.config;
+      state.fixedBills = data.fixedBills;
+      state.variables = data.variables;
+      computeMonthsOrder();
+    }
+
+    async function refreshData() {
+      try {
+        const res = await callApi('getData');
+        applyServerData(res.data);
+        renderAll();
+        showToast('Planilha atualizada!');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function getMonthMetrics(ym, extraPurchase = null) {
+      const activeVars = [];
+      let varTotal = 0;
+
+      for (const item of state.variables) {
+        const idx = monthDiff(item.startYm, ym);
+        if (idx >= 0 && idx < item.count) {
+          varTotal += item.perMonth;
+          activeVars.push({ ...item, currentIdx: idx + 1, isLast: idx === item.count - 1 });
+        }
+      }
+
+      if (extraPurchase) {
+        const idx = monthDiff(extraPurchase.startYm, ym);
+        if (idx >= 0 && idx < extraPurchase.count) {
+          varTotal += extraPurchase.perMonth;
+          activeVars.push({ ...extraPurchase, currentIdx: idx + 1, isLast: idx === extraPurchase.count - 1 });
+        }
+      }
+
+      const income = state.config.salary + state.config.va;
+      const invest = income * (state.config.investPct / 100);
+      const fixedTotal = state.fixedBills.reduce((s, b) => s + b.amount, 0);
+      const freeBalance = income - invest - fixedTotal - varTotal;
+
+      const pct = state.config.varLimit > 0 ? (varTotal / state.config.varLimit) * 100 : 0;
+      let status = 'green';
+      if (varTotal > state.config.varLimit) status = 'red';
+      else if (pct >= state.config.warnPct) status = 'yellow';
+
+      return { varTotal, activeVars, income, invest, fixedTotal, freeBalance, pct, status };
+    }
+
+    function statusStyles(status) {
+      if (status === 'green') return {
+        badgeBg: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+        barColor: '#10b981',
+        label: '🟢 Dentro da meta',
+        border: 'border-slate-200 dark:border-slate-800'
+      };
+      if (status === 'yellow') return {
+        badgeBg: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+        barColor: '#f59e0b',
+        label: '🟡 Quase no limite',
+        border: 'border-amber-500/50'
+      };
+      return {
+        badgeBg: 'bg-rose-500/15 text-rose-600 dark:text-rose-400',
+        barColor: '#f43f5e',
+        label: '🔴 Passou do teto',
+        border: 'border-rose-500/50'
+      };
+    }
+
+    function renderMonthPills() {
+      const el = document.getElementById('month-pills');
+      el.innerHTML = MONTHS_ORDER.map(ym => {
+        const m = formatMonthInfo(ym);
+        const active = ym === state.selectedMonth;
+        return `
+          <button onclick="selectMonth('${ym}')"
+            class="px-3 py-1.5 rounded-xl border text-left shrink-0 transition-all ${
+              active
+                ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800'
+            }">
+            <div class="text-xs font-semibold leading-tight">${m.short}</div>
+            <div class="text-[11px] opacity-80 leading-tight">${m.sub}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectMonth(ym) {
+      state.selectedMonth = ym;
+      renderAll();
+    }
+
+    function renderOverview() {
+      const m = getMonthMetrics(state.selectedMonth);
+      const st = statusStyles(m.status);
+
+      document.getElementById('hdr-closing-day').textContent = state.config.closingDay;
+      document.getElementById('var-spent').textContent = formatBRL(m.varTotal);
+      document.getElementById('var-limit-lbl').textContent = formatBRL(state.config.varLimit);
+
+      const badge = document.getElementById('var-badge');
+      badge.className = `text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${st.badgeBg}`;
+      badge.textContent = st.label;
+
+      document.getElementById('variable-card').className = `bg-white dark:bg-slate-900 border ${st.border} rounded-2xl p-4 shadow-sm transition-colors`;
+
+      const bar = document.getElementById('var-bar');
+      bar.style.width = `${Math.min(m.pct, 100)}%`;
+      bar.style.backgroundColor = st.barColor;
+
+      document.getElementById('var-pct').textContent = `${m.pct.toFixed(0)}% do teto`;
+      const rem = state.config.varLimit - m.varTotal;
+      const remEl = document.getElementById('var-remaining');
+      if (rem >= 0) {
+        remEl.textContent = `Resta ${formatBRL(rem)}`;
+        remEl.className = 'font-semibold tabular-nums text-emerald-600 dark:text-emerald-400';
+      } else {
+        remEl.textContent = `Excedeu ${formatBRL(Math.abs(rem))}`;
+        remEl.className = 'font-semibold tabular-nums text-rose-600 dark:text-rose-400';
+      }
+
+      const balEl = document.getElementById('overall-balance');
+      balEl.textContent = formatBRL(m.freeBalance);
+      balEl.className = `text-xl font-bold tabular-nums ${m.freeBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+
+      document.getElementById('ov-income').textContent = formatBRL(m.income);
+      document.getElementById('ov-invest-pct').textContent = state.config.investPct;
+      document.getElementById('ov-invest').textContent = formatBRL(m.invest);
+      document.getElementById('ov-fixed').textContent = formatBRL(m.fixedTotal);
+      document.getElementById('ov-var').textContent = formatBRL(m.varTotal);
+
+      const vList = document.getElementById('month-var-list');
+      if (m.activeVars.length === 0) {
+        vList.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 py-2">Nenhuma parcela ou gasto variável neste mês.</p>`;
+      } else {
+        vList.innerHTML = m.activeVars.map(item => `
+          <div class="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800/70">
+            <div class="min-w-0">
+              <div class="text-sm font-medium truncate">${item.name}</div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span>Parc. ${item.currentIdx}/${item.count}</span>
+                ${item.isLast ? '<span class="px-1.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">Última!</span>' : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 ml-2">
+              <span class="text-sm font-semibold tabular-nums">${formatBRL(item.perMonth)}</span>
+              <button onclick="deleteVarItem('${item.id}')" title="Remover" class="text-xs text-slate-400 hover:text-rose-500 px-1">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('fixed-count').textContent = state.fixedBills.length;
+      document.getElementById('month-fixed-list').innerHTML = state.fixedBills.map(b => `
+        <div class="flex items-center justify-between text-xs py-1">
+          <span class="text-slate-500 dark:text-slate-400">${b.name}</span>
+          <span class="font-medium tabular-nums">${formatBRL(b.amount)}</span>
+        </div>
+      `).join('');
+    }
+
+    function getStartYmFromDate(dateStr) {
+      if (!dateStr) return MONTHS_ORDER[0];
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const base = `${y}-${String(m).padStart(2, '0')}`;
+      return d > state.config.closingDay ? addMonths(base, 1) : base;
+    }
+
+    function updateSimPreview() {
+      const desc = document.getElementById('in-desc').value.trim() || 'Nova compra';
+      const total = parseFloat(document.getElementById('in-amount').value);
+      const count = parseInt(document.getElementById('in-installments').value, 10);
+      const dateStr = document.getElementById('in-date').value;
+      const startYm = getStartYmFromDate(dateStr);
+
+      document.getElementById('sim-closing-lbl').textContent = state.config.closingDay;
+      const info = formatMonthInfo(startYm);
+      document.getElementById('in-invoice-hint').textContent = `1ª parcela cai na fatura de ${info.short} (${info.sub})`;
+
+      const box = document.getElementById('sim-preview-box');
+      if (!total || total <= 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+
+      const perMonth = total / count;
+      document.getElementById('sim-per-month').textContent = `${count}x de ${formatBRL(perMonth)}`;
+
+      const simObj = { name: desc, perMonth, startYm, count };
+      const rows = [];
+      for (let i = 0; i < Math.min(count, 6); i++) {
+        const ym = addMonths(startYm, i);
+        const m = getMonthMetrics(ym, simObj);
+        const st = statusStyles(m.status);
+        const mInfo = formatMonthInfo(ym);
+        rows.push(`
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 text-xs">
+            <div>
+              <span class="font-semibold">${mInfo.short}</span>
+              <span class="text-slate-500 dark:text-slate-400 ml-1.5">Total: ${formatBRL(m.varTotal)}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full font-medium ${st.badgeBg}">${st.label}</span>
+          </div>
+        `);
+      }
+      document.getElementById('sim-months-list').innerHTML = rows.join('');
+    }
+
+    async function savePurchase() {
+      const desc = document.getElementById('in-desc').value.trim();
+      const total = parseFloat(document.getElementById('in-amount').value);
+      const count = parseInt(document.getElementById('in-installments').value, 10);
+      const dateStr = document.getElementById('in-date').value;
+
+      if (!desc || !total || total <= 0) {
+        showToast('Preencha descrição e valor válido.', true);
+        return;
+      }
+
+      const btn = document.getElementById('save-purchase-btn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando na planilha...';
+
+      try {
+        const startYm = getStartYmFromDate(dateStr);
+        const res = await callApi('addVariable', {
+          name: desc,
+          perMonth: Number((total / count).toFixed(2)),
+          startYm,
+          count
+        });
+        applyServerData(res.data);
+        document.getElementById('in-desc').value = '';
+        document.getElementById('in-amount').value = '';
+        updateSimPreview();
+        if (MONTHS_ORDER.includes(startYm)) state.selectedMonth = startYm;
+        switchTab('overview');
+        renderAll();
+        showToast('Compra salva na planilha!');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar na Planilha';
+      }
+    }
+
+    async function deleteVarItem(id) {
+      if (!confirm('Remover este lançamento da planilha?')) return;
+      try {
+        const res = await callApi('deleteVariable', { id });
+        applyServerData(res.data);
+        renderAll();
+        showToast('Lançamento removido!');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    function renderProjection() {
+      document.getElementById('proj-limit-lbl').textContent = formatBRL(state.config.varLimit);
+      document.getElementById('projection-list').innerHTML = MONTHS_ORDER.map(ym => {
+        const m = getMonthMetrics(ym);
+        const st = statusStyles(m.status);
+        const info = formatMonthInfo(ym);
+        const endingNames = m.activeVars.filter(v => v.isLast).map(v => v.name);
+        return `
+          <div onclick="selectMonth('${ym}'); switchTab('overview');" class="cursor-pointer bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-blue-500/50 rounded-xl p-3 transition-colors">
+            <div class="flex items-center justify-between mb-1.5">
+              <div>
+                <span class="text-sm font-semibold">${info.short}</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400 ml-1">(${info.sub})</span>
+              </div>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${st.badgeBg}">${formatBRL(m.varTotal)}</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white dark:bg-slate-900 overflow-hidden mb-1.5">
+              <div class="h-full rounded-full bar-fill" style="width: ${Math.min(m.pct, 100)}%; background-color: ${st.barColor}"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>Saldo livre: <strong class="${m.freeBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} tabular-nums">${formatBRL(m.freeBalance)}</strong></span>
+              ${endingNames.length ? `<span class="text-emerald-600 dark:text-emerald-400 truncate max-w-[55%]">Encerra: ${endingNames.join(', ')}</span>` : '<span>Sem encerramentos</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderSettings() {
+      document.getElementById('cfg-var-limit').value = state.config.varLimit;
+      document.getElementById('cfg-closing-day').value = state.config.closingDay;
+      document.getElementById('cfg-warn-pct').value = state.config.warnPct;
+      document.getElementById('cfg-invest-pct').value = state.config.investPct;
+      document.getElementById('cfg-salary').value = state.config.salary;
+      document.getElementById('cfg-va').value = state.config.va;
+
+      document.getElementById('cfg-fixed-list').innerHTML = state.fixedBills.map(b => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-800/70">
+          <span class="text-xs font-medium truncate">${b.name} ${b.editable ? '<span class="text-blue-600 dark:text-blue-400">• variável</span>' : ''}</span>
+          <input type="number" step="0.01" value="${b.amount.toFixed(2)}"
+            onchange="updateFixedBill('${b.id}', this.value)"
+            class="w-24 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-right tabular-nums focus:outline-none focus:border-blue-500" />
+        </div>
+      `).join('');
+    }
+
+    async function updateFixedBill(id, val) {
+      const amount = parseFloat(val);
+      if (isNaN(amount) || amount < 0) return;
+      try {
+        const res = await callApi('updateFixedBill', { id, amount });
+        applyServerData(res.data);
+        renderAll();
+        showToast('Conta fixa atualizada!');
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function saveConfigToSheet() {
+      const btn = document.getElementById('save-cfg-btn');
+      btn.disabled = true;
+      btn.textContent = 'Salvando...';
+      try {
+        const payload = {
+          varLimit: parseFloat(document.getElementById('cfg-var-limit').value) || 1200,
+          closingDay: parseInt(document.getElementById('cfg-closing-day').value, 10) || 4,
+          warnPct: parseInt(document.getElementById('cfg-warn-pct').value, 10) || 80,
+          investPct: parseFloat(document.getElementById('cfg-invest-pct').value) || 30,
+          salary: parseFloat(document.getElementById('cfg-salary').value) || 0,
+          va: parseFloat(document.getElementById('cfg-va').value) || 0,
+        };
+        const res = await callApi('saveConfig', payload);
+        applyServerData(res.data);
+        renderAll();
+        showToast('Metas salvas na planilha!');
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Salvar Metas';
+      }
+    }
+
+    function switchTab(tab) {
+      ['overview', 'add', 'projection', 'settings'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const nav = document.getElementById(`nav-${t}`);
+        nav.classList.toggle('text-blue-600', t === tab);
+        nav.classList.toggle('dark:text-blue-400', t === tab);
+        nav.classList.toggle('text-slate-500', t !== tab);
+        nav.classList.toggle('dark:text-slate-400', t !== tab);
+      });
+      if (tab === 'add') updateSimPreview();
+    }
+
+    function renderAll() {
+      renderMonthPills();
+      renderOverview();
+      renderProjection();
+      renderSettings();
+      updateSimPreview();
+    }
+
+    // Initialize login screen state
+    if (apiUrl) {
+      document.getElementById('login-api-url').value = apiUrl;
+      toggleUrlInput(false);
+    }
+  </script>
+</body>
+</html>
