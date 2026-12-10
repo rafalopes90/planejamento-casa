@@ -517,6 +517,28 @@
       return data;
     }
 
+    let syncChain = Promise.resolve();
+    let pendingSyncs = 0;
+    const tempIdMap = {};
+
+    function enqueueSync(taskFn) {
+      pendingSyncs++;
+      syncChain = syncChain.then(async () => {
+        try {
+          const res = await taskFn();
+          pendingSyncs--;
+          if (res && res.data && pendingSyncs === 0) {
+            applyServerData(res.data);
+            renderAll();
+          }
+        } catch (err) {
+          pendingSyncs = Math.max(0, pendingSyncs - 1);
+          showToast(err.message || 'Erro ao sincronizar com a planilha', true);
+          if (pendingSyncs === 0) refreshData();
+        }
+      });
+    }
+
     function toggleUrlInput(show) {
       document.getElementById('api-url-wrapper').classList.toggle('hidden', !show);
       document.getElementById('saved-url-badge').classList.toggle('hidden', show);
@@ -818,9 +840,14 @@
       renderAll();
       showToast('Salvo! Sincronizando...');
 
-      callApi('addVariable', { name: desc, perMonth, startYm, count })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(async () => {
+        const res = await callApi('addVariable', { name: desc, perMonth, startYm, count });
+        const created = [...(res.data.variables || [])].reverse().find(v =>
+          v.name === desc && Number(v.perMonth) === perMonth && v.startYm === startYm && Number(v.count) === count
+        );
+        if (created) tempIdMap[tempId] = created.id;
+        return res;
+      });
     }
 
     async function deleteVarItem(id) {
@@ -830,9 +857,10 @@
       renderAll();
       showToast('Removido!');
 
-      callApi('deleteVariable', { id })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(() => {
+        const realId = tempIdMap[id] || id;
+        return callApi('deleteVariable', { id: realId });
+      });
     }
 
     function openEditVarModal(id) {
@@ -874,9 +902,10 @@
       renderAll();
       showToast('Atualizado!');
 
-      callApi('updateVariable', { id, name, perMonth, startYm, count })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(() => {
+        const realId = tempIdMap[id] || id;
+        return callApi('updateVariable', { id: realId, name, perMonth, startYm, count });
+      });
     }
 
     async function deleteFromEditModal() {
@@ -946,9 +975,14 @@
       renderAll();
       showToast('Salvo! Sincronizando...');
 
-      callApi('addFixedBill', { name, amount })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(async () => {
+        const res = await callApi('addFixedBill', { name, amount });
+        const created = [...(res.data.fixedBills || [])].reverse().find(b =>
+          b.name === name && Number(b.amount) === amount
+        );
+        if (created) tempIdMap[tempId] = created.id;
+        return res;
+      });
     }
 
     function openEditFixedModal(id) {
@@ -984,9 +1018,10 @@
       renderAll();
       showToast('Atualizado!');
 
-      callApi('updateFixedBill', { id, name, amount })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(() => {
+        const realId = tempIdMap[id] || id;
+        return callApi('updateFixedBill', { id: realId, name, amount });
+      });
     }
 
     async function deleteFromEditFixedModal() {
@@ -998,9 +1033,10 @@
       renderAll();
       showToast('Removido!');
 
-      callApi('deleteFixedBill', { id })
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(() => {
+        const realId = tempIdMap[id] || id;
+        return callApi('deleteFixedBill', { id: realId });
+      });
     }
 
     function renderSettings() {
@@ -1027,9 +1063,7 @@
       renderAll();
       showToast('Metas salvas! Sincronizando...');
 
-      callApi('saveConfig', payload)
-        .then(res => { applyServerData(res.data); renderAll(); })
-        .catch(err => { showToast(err.message, true); refreshData(); });
+      enqueueSync(() => callApi('saveConfig', payload));
     }
 
     function switchTab(tab) {
@@ -1073,8 +1107,10 @@
             renderAll();
             // Atualiza em segundo plano silenciosamente
             callApi('getData').then(res => {
-              applyServerData(res.data);
-              renderAll();
+              if (pendingSyncs === 0) {
+                applyServerData(res.data);
+                renderAll();
+              }
             }).catch(() => {});
             return;
           } catch (_) {}
