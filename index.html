@@ -624,7 +624,7 @@
       if (/vantajao|almoco|padaria|mercado|supermercado|ifood|restaurante|cafe|lanche|pizza|burger|acougue/.test(s)) return 'Alimentação';
       if (/uber|99|onibus|passagem|combustivel|gasolina|estacionamento|pedagio|carro|moto/.test(s)) return 'Transporte';
       if (/petz|zara|racao|banho|veterinario|pet/.test(s)) return 'Pet';
-      if (/limpeza|luz|agua|energia|condominio|internet casa|cassol|armario|moveis|sofa|geladeira|casa|sobrado|aluguel|gas/.test(s)) return 'Casa';
+      if (/limpeza|luz|agua|energia|condominio|internet casa|cassol|armario|moveis|sofa|geladeira|casa|sobrado|aluguel|gas|zanetti/.test(s)) return 'Casa';
       if (/google one|netflix|prime|spotify|internet celular|nubank|ultravioleta|icloud|assinatura|youtube|disney/.test(s)) return 'Assinaturas';
       if (/pos graduacao|faculdade|curso|livro|escola|ingles|educacao/.test(s)) return 'Educação';
       if (/barbearia|sapato|calca|camisa|tenis|decathlon|roupa|desodorante|protetor|perfume|academia/.test(s)) return 'Pessoal';
@@ -1316,6 +1316,32 @@
     let analyticsCatScope = 'all';
     const chartInstances = { evolution: null, categories: null, invest: null };
 
+    function clearChartTooltip(chart) {
+      if (!chart) return;
+      chart._lastActiveKey = null;
+      chart.setActiveElements([]);
+      if (chart.tooltip) chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+      chart.update('none');
+    }
+
+    function handleChartClick(event, elements, chart) {
+      if (!elements || !elements.length) {
+        clearChartTooltip(chart);
+        return;
+      }
+      const key = elements.map(e => `${e.datasetIndex}:${e.index}`).join(',');
+      if (chart._lastActiveKey === key) {
+        clearChartTooltip(chart);
+      } else {
+        chart._lastActiveKey = key;
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.tagName === 'CANVAS') return;
+      Object.values(chartInstances).forEach(clearChartTooltip);
+    });
+
     function setAnalyticsRange(months) {
       analyticsRange = months;
       [6, 12].forEach(n => {
@@ -1370,6 +1396,7 @@
               backgroundColor: '#64748b',
               borderRadius: 4,
               stack: 'costs',
+              order: 2,
             },
             {
               label: 'Variáveis',
@@ -1377,6 +1404,7 @@
               backgroundColor: '#f59e0b',
               borderRadius: 4,
               stack: 'costs',
+              order: 2,
             },
             {
               label: 'Saldo Livre',
@@ -1385,8 +1413,10 @@
               borderColor: '#10b981',
               backgroundColor: 'rgba(16,185,129,0.15)',
               tension: 0.3,
-              pointRadius: 3,
-              borderWidth: 2,
+              pointRadius: 4,
+              pointBackgroundColor: '#10b981',
+              borderWidth: 2.5,
+              order: 1,
             }
           ]
         },
@@ -1394,6 +1424,7 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          onClick: handleChartClick,
           plugins: {
             legend: { labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
             tooltip: {
@@ -1450,6 +1481,7 @@
           responsive: true,
           maintainAspectRatio: false,
           cutout: '64%',
+          onClick: handleChartClick,
           plugins: {
             legend: { position: 'right', labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
             tooltip: {
@@ -1589,6 +1621,7 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
+          onClick: handleChartClick,
           plugins: {
             legend: { labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
             tooltip: {
