@@ -150,6 +150,7 @@
           <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
             <span class="block text-[11px] text-slate-500 dark:text-slate-400">Invest. (<span id="ov-invest-pct">30</span>%)</span>
             <span id="ov-invest" class="block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate">R$ 0</span>
+            <span id="ov-invest-sub" class="hidden block text-[10px] text-amber-600 dark:text-amber-400 tabular-nums truncate"></span>
           </div>
           <div class="bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2 min-w-0">
             <span class="block text-[11px] text-slate-500 dark:text-slate-400">Fixos</span>
@@ -160,6 +161,7 @@
             <span id="ov-var" class="block text-xs sm:text-sm font-semibold tabular-nums truncate">R$ 0</span>
           </div>
         </div>
+        <div id="ov-invest-alert" class="hidden mt-2.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-700 dark:text-amber-300 leading-snug"></div>
       </div>
 
       <!-- Variáveis e Parcelas no Mês Accordion -->
@@ -948,7 +950,26 @@
 
       document.getElementById('ov-income').textContent = formatBRL(m.income);
       document.getElementById('ov-invest-pct').textContent = state.config.investPct;
-      document.getElementById('ov-invest').textContent = formatBRL(m.invest);
+      const ovInvestEl = document.getElementById('ov-invest');
+      const ovInvestSub = document.getElementById('ov-invest-sub');
+      const ovInvestAlert = document.getElementById('ov-invest-alert');
+      ovInvestEl.textContent = formatBRL(m.actualInvest);
+      if (m.investImpact > 0.01) {
+        ovInvestEl.className = `block text-xs sm:text-sm font-semibold tabular-nums truncate ${m.actualInvest > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`;
+        ovInvestSub.textContent = `Meta: ${formatBRL(m.invest)} (−${formatBRL(m.investImpact)})`;
+        ovInvestSub.classList.remove('hidden');
+        ovInvestAlert.classList.remove('hidden');
+        if (m.actualInvest > 0) {
+          ovInvestAlert.innerHTML = `⚠️ Gastos acima do planejado reduziram seu investimento de <strong>${formatBRL(m.invest)}</strong> para <strong>${formatBRL(m.actualInvest)}</strong>.`;
+        } else {
+          const deficit = Math.abs(m.freeBalance) - m.invest;
+          ovInvestAlert.innerHTML = `🚨 Seus gastos zeraram o investimento do mês${deficit > 0 ? ` e ainda faltam <strong>${formatBRL(deficit)}</strong>` : ''}.`;
+        }
+      } else {
+        ovInvestEl.className = 'block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate';
+        ovInvestSub.classList.add('hidden');
+        ovInvestAlert.classList.add('hidden');
+      }
       document.getElementById('ov-fixed').textContent = formatBRL(m.fixedTotal);
       document.getElementById('ov-var').textContent = formatBRL(m.varTotal);
 
@@ -1673,29 +1694,32 @@
       if (typeof Chart === 'undefined') return;
       const { tickColor, gridColor } = getAnalyticsColors();
       const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
-      const mSel = getMonthMetrics(state.selectedMonth || baseYm);
+      const startYm = state.selectedMonth || baseYm;
+      const mSel = getMonthMetrics(startYm);
 
       const rate = parseFloat(document.getElementById('an-yield-rate').value) || 0.0085;
-      const monthlyInvest = mSel.invest;
-      document.getElementById('an-monthly-invest').textContent = formatBRL(monthlyInvest);
+      document.getElementById('an-monthly-invest').textContent = mSel.investImpact > 0.01
+        ? `${formatBRL(mSel.actualInvest)} (meta ${formatBRL(mSel.invest)})`
+        : formatBRL(mSel.actualInvest);
       document.getElementById('an-invest-pct').textContent = state.config.investPct;
 
       const invLabels = [];
-      const invPrincipal = [];
-      const invWithYield = [];
-      let accPrincipal = 0;
-      let accYield = 0;
+      const invTargetYield = [];
+      const invRealYield = [];
+      let accTarget = 0;
+      let accReal = 0;
       for (let i = 1; i <= 24; i++) {
-        accPrincipal += monthlyInvest;
-        accYield = (accYield + monthlyInvest) * (1 + rate);
+        const mFuture = getMonthMetrics(addMonths(startYm, i - 1));
+        accTarget = (accTarget + mFuture.invest) * (1 + rate);
+        accReal = (accReal + mFuture.actualInvest) * (1 + rate);
         if (i <= 12) {
-          invLabels.push(`${i}m`);
-          invPrincipal.push(Number(accPrincipal.toFixed(2)));
-          invWithYield.push(Number(accYield.toFixed(2)));
+          invLabels.push(formatMonthInfo(addMonths(startYm, i - 1)).short);
+          invTargetYield.push(Number(accTarget.toFixed(2)));
+          invRealYield.push(Number(accReal.toFixed(2)));
         }
-        if (i === 6) document.getElementById('an-inv-6').textContent = formatBRL(accYield);
-        if (i === 12) document.getElementById('an-inv-12').textContent = formatBRL(accYield);
-        if (i === 24) document.getElementById('an-inv-24').textContent = formatBRL(accYield);
+        if (i === 6) document.getElementById('an-inv-6').textContent = formatBRL(accReal);
+        if (i === 12) document.getElementById('an-inv-12').textContent = formatBRL(accReal);
+        if (i === 24) document.getElementById('an-inv-24').textContent = formatBRL(accReal);
       }
 
       if (chartInstances.invest) chartInstances.invest.destroy();
@@ -1705,18 +1729,18 @@
           labels: invLabels,
           datasets: [
             {
-              label: 'Com Rendimento',
-              data: invWithYield,
+              label: 'Projeção Real',
+              data: invRealYield,
               borderColor: '#3b82f6',
               backgroundColor: 'rgba(59,130,246,0.15)',
               fill: true,
               tension: 0.3,
-              pointRadius: 2,
+              pointRadius: 2.5,
               borderWidth: 2,
             },
             {
-              label: 'Só Aportes',
-              data: invPrincipal,
+              label: 'Meta 100%',
+              data: invTargetYield,
               borderColor: '#94a3b8',
               borderDash: [4, 4],
               tension: 0.3,
