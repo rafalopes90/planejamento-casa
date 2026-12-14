@@ -944,9 +944,15 @@
         remEl.className = 'font-semibold tabular-nums text-rose-600 dark:text-rose-400';
       }
 
+      const realFree = m.freeBalance >= 0 ? m.freeBalance : (m.actualInvest > 0 ? 0 : m.income - m.fixedTotal - m.varTotal);
       const balEl = document.getElementById('overall-balance');
-      balEl.textContent = formatBRL(m.freeBalance);
-      balEl.className = `text-xl font-bold tabular-nums ${m.freeBalance >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+      balEl.textContent = formatBRL(realFree);
+      balEl.className = `text-xl font-bold tabular-nums ${
+        realFree > 0 ? 'text-emerald-600 dark:text-emerald-400'
+        : realFree === 0 && m.investImpact > 0.01 ? 'text-amber-600 dark:text-amber-400'
+        : realFree >= 0 ? 'text-emerald-600 dark:text-emerald-400'
+        : 'text-rose-600 dark:text-rose-400'
+      }`;
 
       document.getElementById('ov-income').textContent = formatBRL(m.income);
       document.getElementById('ov-invest-pct').textContent = state.config.investPct;
@@ -960,10 +966,10 @@
         ovInvestSub.classList.remove('hidden');
         ovInvestAlert.classList.remove('hidden');
         if (m.actualInvest > 0) {
-          ovInvestAlert.innerHTML = `⚠️ Gastos acima do planejado reduziram seu investimento de <strong>${formatBRL(m.invest)}</strong> para <strong>${formatBRL(m.actualInvest)}</strong>.`;
+          ovInvestAlert.innerHTML = `⚠️ Suas contas estão todas pagas, mas o excedente reduziu o investimento de <strong>${formatBRL(m.invest)}</strong> para <strong>${formatBRL(m.actualInvest)}</strong>.`;
         } else {
-          const deficit = Math.abs(m.freeBalance) - m.invest;
-          ovInvestAlert.innerHTML = `🚨 Seus gastos zeraram o investimento do mês${deficit > 0 ? ` e ainda faltam <strong>${formatBRL(deficit)}</strong>` : ''}.`;
+          const deficit = Math.max(0, (m.fixedTotal + m.varTotal) - m.income);
+          ovInvestAlert.innerHTML = `🚨 Seus gastos zeraram o investimento do mês${deficit > 0 ? ` e ainda faltam <strong>${formatBRL(deficit)}</strong> para fechar as contas` : ''}.`;
         }
       } else {
         ovInvestEl.className = 'block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate';
