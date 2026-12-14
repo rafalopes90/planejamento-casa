@@ -861,13 +861,15 @@
       const invest = income * (state.config.investPct / 100);
       const fixedTotal = state.fixedBills.reduce((s, b) => s + b.amount, 0);
       const freeBalance = income - invest - fixedTotal - varTotal;
+      const actualInvest = freeBalance >= 0 ? invest : Math.max(0, invest + freeBalance);
+      const investImpact = invest - actualInvest;
 
       const pct = state.config.varLimit > 0 ? (varTotal / state.config.varLimit) * 100 : 0;
       let status = 'green';
       if (varTotal > state.config.varLimit) status = 'red';
       else if (pct >= state.config.warnPct) status = 'yellow';
 
-      return { varTotal, activeVars, income, invest, fixedTotal, freeBalance, pct, status };
+      return { varTotal, activeVars, income, invest, actualInvest, investImpact, fixedTotal, freeBalance, pct, status };
     }
 
     function statusStyles(status) {
@@ -959,9 +961,9 @@
       const ovInvestEl = document.getElementById('ov-invest');
       const ovInvestSub = document.getElementById('ov-invest-sub');
       const ovInvestAlert = document.getElementById('ov-invest-alert');
-      ovInvestEl.textContent = formatBRL(m.actualInvest);
+      ovInvestEl.className = 'block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate';
       if (m.investImpact > 0.01) {
-        ovInvestEl.className = `block text-xs sm:text-sm font-semibold tabular-nums truncate ${m.actualInvest > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400'}`;
+        ovInvestEl.innerHTML = `${formatBRL(m.actualInvest)} <span class="text-rose-500 font-bold" title="Abaixo da meta">▼</span>`;
         ovInvestSub.textContent = `Meta: ${formatBRL(m.invest)} (−${formatBRL(m.investImpact)})`;
         ovInvestSub.classList.remove('hidden');
         ovInvestAlert.classList.remove('hidden');
@@ -972,7 +974,7 @@
           ovInvestAlert.innerHTML = `🚨 Seus gastos zeraram o investimento do mês${deficit > 0 ? ` e ainda faltam <strong>${formatBRL(deficit)}</strong> para fechar as contas` : ''}.`;
         }
       } else {
-        ovInvestEl.className = 'block text-xs sm:text-sm font-semibold tabular-nums text-blue-600 dark:text-blue-400 truncate';
+        ovInvestEl.textContent = formatBRL(m.actualInvest);
         ovInvestSub.classList.add('hidden');
         ovInvestAlert.classList.add('hidden');
       }
