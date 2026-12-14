@@ -329,11 +329,24 @@
         <div class="flex items-center justify-between gap-2 mb-1">
           <h2 class="text-base font-semibold">Evolução dos Custos</h2>
           <div class="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <button type="button" id="an-range-3" onclick="setAnalyticsRange(3)" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 dark:text-slate-400">3m</button>
             <button type="button" id="an-range-6" onclick="setAnalyticsRange(6)" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm">6m</button>
             <button type="button" id="an-range-12" onclick="setAnalyticsRange(12)" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 dark:text-slate-400">12m</button>
           </div>
         </div>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Fixos + Variáveis comparados ao Saldo Livre mês a mês.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-2.5">Fixos + Variáveis comparados ao Saldo Livre mês a mês.</p>
+        <div class="grid grid-cols-2 gap-2 mb-3">
+          <div>
+            <label class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-0.5">De</label>
+            <input id="an-evo-from" type="month" onchange="onCustomEvoRangeChange()"
+              class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-0.5">Até</label>
+            <input id="an-evo-to" type="month" onchange="onCustomEvoRangeChange()"
+              class="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
         <div class="relative h-52">
           <canvas id="chart-evolution"></canvas>
         </div>
@@ -357,7 +370,8 @@
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-1">
           <h2 class="text-base font-semibold">Gastos por Categoria</h2>
-          <span id="an-cat-month-lbl" class="text-xs font-semibold text-blue-600 dark:text-blue-400"></span>
+          <select id="an-cat-month" onchange="renderCategoryChart(); renderTopItems();"
+            class="px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-blue-600 dark:text-blue-400 focus:outline-none focus:border-blue-500"></select>
         </div>
         <div class="flex items-center gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 my-2.5">
           <button type="button" id="an-scope-all" onclick="setAnalyticsCatScope('all')" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm">Tudo</button>
@@ -393,7 +407,7 @@
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-1">
           <h2 class="text-base font-semibold">Projeção de Investimentos</h2>
-          <select id="an-yield-rate" onchange="renderAnalytics()"
+          <select id="an-yield-rate" onchange="renderInvestChart()"
             class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold focus:outline-none">
             <option value="0.007">0,7% a.m.</option>
             <option value="0.0085" selected>0,85% a.m.</option>
@@ -1342,15 +1356,98 @@
       Object.values(chartInstances).forEach(clearChartTooltip);
     });
 
-    function setAnalyticsRange(months) {
-      analyticsRange = months;
-      [6, 12].forEach(n => {
+    function getAnalyticsColors() {
+      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return {
+        tickColor: isDark ? '#94a3b8' : '#64748b',
+        gridColor: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)',
+      };
+    }
+
+    function getEvoMonthList() {
+      const fromEl = document.getElementById('an-evo-from');
+      const toEl = document.getElementById('an-evo-to');
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      let fromYm = fromEl && fromEl.value ? fromEl.value : addMonths(baseYm, -1);
+      let toYm = toEl && toEl.value ? toEl.value : addMonths(fromYm, (analyticsRange || 6) - 1);
+      let diff = monthDiff(fromYm, toYm);
+      if (diff < 0) {
+        toYm = fromYm;
+        diff = 0;
+        if (toEl) toEl.value = toYm;
+      }
+      if (diff > 23) {
+        diff = 23;
+        toYm = addMonths(fromYm, 23);
+        if (toEl) toEl.value = toYm;
+      }
+      return Array.from({ length: diff + 1 }, (_, i) => addMonths(fromYm, i));
+    }
+
+    function initAnalyticsFilters() {
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const fromEl = document.getElementById('an-evo-from');
+      const toEl = document.getElementById('an-evo-to');
+      if (fromEl && !fromEl.value) {
+        const startOffset = analyticsRange === 12 ? -2 : -1;
+        const fromYm = addMonths(baseYm, startOffset);
+        fromEl.value = fromYm;
+        toEl.value = addMonths(fromYm, analyticsRange - 1);
+      }
+
+      const catSel = document.getElementById('an-cat-month');
+      if (catSel) {
+        const prevVal = catSel.value;
+        const monthSet = new Set();
+        for (let i = -3; i <= 11; i++) monthSet.add(addMonths(baseYm, i));
+        for (const v of state.variables) {
+          if (v.startYm) monthSet.add(v.startYm);
+        }
+        const sortedYms = [...monthSet].sort();
+        catSel.innerHTML = [
+          ...sortedYms.map(ym => `<option value="${ym}">${formatMonthInfo(ym).short}</option>`),
+          `<option value="range_evo">Período da Evolução</option>`
+        ].join('');
+        if (prevVal && (prevVal === 'range_evo' || sortedYms.includes(prevVal))) {
+          catSel.value = prevVal;
+        } else {
+          catSel.value = state.selectedMonth || baseYm;
+        }
+      }
+    }
+
+    function updateRangeButtons(activeMonths) {
+      [3, 6, 12].forEach(n => {
         const btn = document.getElementById(`an-range-${n}`);
-        btn.className = n === months
+        if (!btn) return;
+        btn.className = n === activeMonths
           ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
           : 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 dark:text-slate-400';
       });
-      renderAnalytics();
+    }
+
+    function setAnalyticsRange(months) {
+      analyticsRange = months;
+      updateRangeButtons(months);
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const startOffset = months === 12 ? -2 : (months === 6 ? -1 : 0);
+      const fromYm = addMonths(baseYm, startOffset);
+      document.getElementById('an-evo-from').value = fromYm;
+      document.getElementById('an-evo-to').value = addMonths(fromYm, months - 1);
+      renderEvolutionChart();
+      if (document.getElementById('an-cat-month').value === 'range_evo') {
+        renderCategoryChart();
+        renderTopItems();
+      }
+    }
+
+    function onCustomEvoRangeChange() {
+      updateRangeButtons(0);
+      renderEvolutionChart();
+      if (document.getElementById('an-cat-month').value === 'range_evo') {
+        renderCategoryChart();
+        renderTopItems();
+      }
     }
 
     function setAnalyticsCatScope(scope) {
@@ -1361,19 +1458,13 @@
           ? 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
           : 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400';
       });
-      renderAnalytics();
+      renderCategoryChart();
     }
 
-    function renderAnalytics() {
+    function renderEvolutionChart() {
       if (typeof Chart === 'undefined') return;
-      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const tickColor = isDark ? '#94a3b8' : '#64748b';
-      const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)';
-
-      // 1. Evolução Mensal
-      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
-      const startOffset = analyticsRange === 6 ? -1 : -2;
-      const evoYms = Array.from({ length: analyticsRange }, (_, i) => addMonths(baseYm, startOffset + i));
+      const { tickColor, gridColor } = getAnalyticsColors();
+      const evoYms = getEvoMonthList();
       const evoMetrics = evoYms.map(ym => ({ ym, info: formatMonthInfo(ym), ...getMonthMetrics(ym) }));
 
       const varValues = evoMetrics.map(m => m.varTotal);
@@ -1440,24 +1531,29 @@
           }
         }
       });
+    }
 
-      // 2. Gastos por Categoria (mês selecionado)
-      const selYm = state.selectedMonth || baseYm;
-      const selInfo = formatMonthInfo(selYm);
-      document.getElementById('an-cat-month-lbl').textContent = selInfo.short;
-      const mSel = getMonthMetrics(selYm);
+    function renderCategoryChart() {
+      if (typeof Chart === 'undefined') return;
+      const { tickColor } = getAnalyticsColors();
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const selVal = document.getElementById('an-cat-month')?.value || state.selectedMonth || baseYm;
+      const targetYms = selVal === 'range_evo' ? getEvoMonthList() : [selVal];
 
       const catTotals = {};
-      if (analyticsCatScope === 'all' || analyticsCatScope === 'var') {
-        for (const item of mSel.activeVars) {
-          const catId = getItemCategory('var', item);
-          catTotals[catId] = (catTotals[catId] || 0) + Number(item.perMonth || 0);
+      for (const ym of targetYms) {
+        const m = getMonthMetrics(ym);
+        if (analyticsCatScope === 'all' || analyticsCatScope === 'var') {
+          for (const item of m.activeVars) {
+            const catId = getItemCategory('var', item);
+            catTotals[catId] = (catTotals[catId] || 0) + Number(item.perMonth || 0);
+          }
         }
-      }
-      if (analyticsCatScope === 'all' || analyticsCatScope === 'fixed') {
-        for (const b of state.fixedBills) {
-          const catId = getItemCategory('fixed', b);
-          catTotals[catId] = (catTotals[catId] || 0) + Number(b.amount || 0);
+        if (analyticsCatScope === 'all' || analyticsCatScope === 'fixed') {
+          for (const b of state.fixedBills) {
+            const catId = getItemCategory('fixed', b);
+            catTotals[catId] = (catTotals[catId] || 0) + Number(b.amount || 0);
+          }
         }
       }
 
@@ -1516,8 +1612,14 @@
           `;
         }).join('');
       }
+    }
 
-      // 3. Onde Sai Mais Dinheiro (Top 5 do Mês + Comprometido Futuro)
+    function renderTopItems() {
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const selVal = document.getElementById('an-cat-month')?.value;
+      const selYm = (selVal && selVal !== 'range_evo') ? selVal : (state.selectedMonth || baseYm);
+      const mSel = getMonthMetrics(selYm);
+
       const allMonthItems = [
         ...mSel.activeVars.map(v => ({
           name: v.name,
@@ -1565,8 +1667,14 @@
             </div>
           `).join('')
         : `<p class="text-xs text-slate-500">Nenhuma compra parcelada ativa.</p>`;
+    }
 
-      // 4. Projeção de Investimentos (Aportes vs Rendimento)
+    function renderInvestChart() {
+      if (typeof Chart === 'undefined') return;
+      const { tickColor, gridColor } = getAnalyticsColors();
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const mSel = getMonthMetrics(state.selectedMonth || baseYm);
+
       const rate = parseFloat(document.getElementById('an-yield-rate').value) || 0.0085;
       const monthlyInvest = mSel.invest;
       document.getElementById('an-monthly-invest').textContent = formatBRL(monthlyInvest);
@@ -1637,6 +1745,14 @@
           }
         }
       });
+    }
+
+    function renderAnalytics() {
+      initAnalyticsFilters();
+      renderEvolutionChart();
+      renderCategoryChart();
+      renderTopItems();
+      renderInvestChart();
     }
 
     function switchTab(tab) {
