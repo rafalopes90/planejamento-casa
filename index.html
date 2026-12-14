@@ -9,6 +9,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'media',
@@ -232,19 +233,41 @@
                   <option value="4">4x</option>
                   <option value="5">5x</option>
                   <option value="6">6x</option>
+                  <option value="7">7x</option>
                   <option value="8">8x</option>
+                  <option value="9">9x</option>
                   <option value="10">10x</option>
+                  <option value="11">11x</option>
                   <option value="12">12x</option>
+                  <option value="13">13x</option>
+                  <option value="14">14x</option>
+                  <option value="15">15x</option>
+                  <option value="16">16x</option>
+                  <option value="17">17x</option>
+                  <option value="18">18x</option>
+                  <option value="19">19x</option>
+                  <option value="20">20x</option>
+                  <option value="21">21x</option>
+                  <option value="22">22x</option>
+                  <option value="23">23x</option>
+                  <option value="24">24x</option>
                 </select>
               </div>
             </div>
 
-            <div>
-              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data da compra (fecha dia <span id="sim-closing-lbl">4</span>)</label>
-              <input id="in-date" type="date" onchange="updateSimPreview()"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
-              <p id="in-invoice-hint" class="text-xs text-blue-600 dark:text-blue-400 mt-1"></p>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data (fecha dia <span id="sim-closing-lbl">4</span>)</label>
+                <input id="in-date" type="date" onchange="updateSimPreview()"
+                  class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Categoria</label>
+                <select id="in-var-category"
+                  class="cat-select w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500"></select>
+              </div>
             </div>
+            <p id="in-invoice-hint" class="text-xs text-blue-600 dark:text-blue-400 -mt-1"></p>
           </div>
 
           <div id="sim-preview-box" class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 hidden">
@@ -268,10 +291,17 @@
             <input id="in-fixed-desc" type="text" placeholder="Ex: Academia, Seguro, Gás..."
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
           </div>
-          <div>
-            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Valor mensal (R$)</label>
-            <input id="in-fixed-amount" type="number" step="0.01" min="0" placeholder="120,00"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Valor mensal (R$)</label>
+              <input id="in-fixed-amount" type="number" step="0.01" min="0" placeholder="120,00"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Categoria</label>
+              <select id="in-fixed-category"
+                class="cat-select w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500"></select>
+            </div>
           </div>
           <button id="save-fixed-btn" onclick="saveFixedBill()"
             class="w-full mt-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm active:scale-[0.98] transition-all">
@@ -292,7 +322,108 @@
       </div>
     </section>
 
-    <!-- TAB 4: AJUSTES -->
+    <!-- TAB 4: ANÁLISE -->
+    <section id="tab-analytics" class="hidden space-y-3.5 fade-in">
+      <!-- Card 1: Evolução Mensal -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-semibold">Evolução dos Custos</h2>
+          <div class="flex items-center gap-1 p-0.5 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+            <button type="button" id="an-range-6" onclick="setAnalyticsRange(6)" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm">6m</button>
+            <button type="button" id="an-range-12" onclick="setAnalyticsRange(12)" class="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 dark:text-slate-400">12m</button>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Fixos + Variáveis comparados ao Saldo Livre mês a mês.</p>
+        <div class="relative h-52">
+          <canvas id="chart-evolution"></canvas>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-center">
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Média Var.</span>
+            <span id="an-avg-var" class="text-xs font-bold tabular-nums">R$ 0</span>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Pico Var.</span>
+            <span id="an-peak-var" class="text-xs font-bold tabular-nums text-rose-600 dark:text-rose-400">R$ 0</span>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Menor Var.</span>
+            <span id="an-min-var" class="text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">R$ 0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Para Onde Vai o Dinheiro (Categorias) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-semibold">Gastos por Categoria</h2>
+          <span id="an-cat-month-lbl" class="text-xs font-semibold text-blue-600 dark:text-blue-400"></span>
+        </div>
+        <div class="flex items-center gap-1 p-0.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 my-2.5">
+          <button type="button" id="an-scope-all" onclick="setAnalyticsCatScope('all')" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm">Tudo</button>
+          <button type="button" id="an-scope-var" onclick="setAnalyticsCatScope('var')" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400">Variáveis</button>
+          <button type="button" id="an-scope-fixed" onclick="setAnalyticsCatScope('fixed')" class="flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400">Fixos</button>
+        </div>
+        <div class="relative h-48 my-2">
+          <canvas id="chart-categories"></canvas>
+        </div>
+        <div id="an-cat-list" class="space-y-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800"></div>
+      </div>
+
+      <!-- Card 3: O que Mais Pesa (Top Vilões & Comprometimento) -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <h2 class="text-base font-semibold mb-1">Onde Sai Mais Dinheiro</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Maiores pesos do mês e parcelas que mais comprometem os próximos meses.</p>
+        <div class="space-y-3">
+          <div>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Top 5 Gastos no Mês</span>
+            <div id="an-top-month" class="space-y-1.5"></div>
+          </div>
+          <div class="pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Comprometido em Parcelas Futuras</span>
+              <span id="an-total-committed" class="text-xs font-bold tabular-nums text-amber-600 dark:text-amber-400"></span>
+            </div>
+            <div id="an-top-committed" class="space-y-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4: Projeção de Investimentos -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h2 class="text-base font-semibold">Projeção de Investimentos</h2>
+          <select id="an-yield-rate" onchange="renderAnalytics()"
+            class="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold focus:outline-none">
+            <option value="0.007">0,7% a.m.</option>
+            <option value="0.0085" selected>0,85% a.m.</option>
+            <option value="0.01">1,0% a.m.</option>
+          </select>
+        </div>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+          Aporte mensal de <strong id="an-monthly-invest" class="text-blue-600 dark:text-blue-400">R$ 0</strong> (<span id="an-invest-pct">30</span>% da renda).
+        </p>
+        <div class="relative h-44">
+          <canvas id="chart-invest"></canvas>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-center">
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Em 6m</span>
+            <span id="an-inv-6" class="text-xs font-bold tabular-nums text-blue-600 dark:text-blue-400">R$ 0</span>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Em 12m</span>
+            <span id="an-inv-12" class="text-xs font-bold tabular-nums text-blue-600 dark:text-blue-400">R$ 0</span>
+          </div>
+          <div class="bg-slate-50 dark:bg-slate-950 rounded-xl p-2">
+            <span class="block text-[10px] text-slate-500 dark:text-slate-400 uppercase">Em 24m</span>
+            <span id="an-inv-24" class="text-xs font-bold tabular-nums text-emerald-600 dark:text-emerald-400">R$ 0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AJUSTES -->
     <section id="tab-settings" class="hidden space-y-3.5 fade-in">
       <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
@@ -347,20 +478,24 @@
 
   <!-- Sticky Bottom Mobile Navigation -->
   <nav id="bottom-nav" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800">
-    <div class="max-w-md mx-auto grid grid-cols-4 h-16">
-      <button onclick="switchTab('overview')" id="nav-overview" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-blue-600 dark:text-blue-400">
+    <div class="max-w-md mx-auto grid grid-cols-5 h-16">
+      <button onclick="switchTab('overview')" id="nav-overview" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400">
         <span class="text-base">📊</span>
-        <span>Visão Geral</span>
+        <span>Visão</span>
       </button>
-      <button onclick="switchTab('add')" id="nav-add" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <button onclick="switchTab('add')" id="nav-add" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
         <span class="text-base">➕</span>
         <span>Lançar</span>
       </button>
-      <button onclick="switchTab('projection')" id="nav-projection" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <button onclick="switchTab('projection')" id="nav-projection" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
         <span class="text-base">📅</span>
         <span>Projeção</span>
       </button>
-      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+      <button onclick="switchTab('analytics')" id="nav-analytics" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <span class="text-base">📈</span>
+        <span>Análise</span>
+      </button>
+      <button onclick="switchTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
         <span class="text-base">⚙️</span>
         <span>Ajustes</span>
       </button>
@@ -393,10 +528,17 @@
               class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
           </div>
         </div>
-        <div>
-          <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Início da Fatura (AAAA-MM)</label>
-          <input id="edit-var-startym" type="month"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Início da Fatura</label>
+            <input id="edit-var-startym" type="month"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Categoria</label>
+            <select id="edit-var-category"
+              class="cat-select w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500"></select>
+          </div>
         </div>
       </div>
       <div class="flex items-center gap-2 mt-5">
@@ -424,10 +566,17 @@
           <input id="edit-fixed-name" type="text"
             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500" />
         </div>
-        <div>
-          <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Valor Mensal (R$)</label>
-          <input id="edit-fixed-amount" type="number" step="0.01" min="0"
-            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Valor Mensal (R$)</label>
+            <input id="edit-fixed-amount" type="number" step="0.01" min="0"
+              class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm tabular-nums focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Categoria</label>
+            <select id="edit-fixed-category"
+              class="cat-select w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:border-blue-500"></select>
+          </div>
         </div>
       </div>
       <div class="flex items-center gap-2 mt-5">
@@ -453,6 +602,63 @@
       fixedBills: [],
       variables: [],
     };
+
+    const CATEGORIES = [
+      { id: 'Alimentação', label: '🍽️ Alimentação', icon: '🍽️', color: '#f59e0b' },
+      { id: 'Casa', label: '🏠 Casa', icon: '🏠', color: '#3b82f6' },
+      { id: 'Transporte', label: '🚗 Transporte', icon: '🚗', color: '#06b6d4' },
+      { id: 'Pet', label: '🐾 Pet', icon: '🐾', color: '#ec4899' },
+      { id: 'Pessoal', label: '👕 Pessoal', icon: '👕', color: '#8b5cf6' },
+      { id: 'Assinaturas', label: '📱 Assinaturas', icon: '📱', color: '#10b981' },
+      { id: 'Educação', label: '🎓 Educação', icon: '🎓', color: '#6366f1' },
+      { id: 'Lazer', label: '🎉 Lazer', icon: '🎉', color: '#f97316' },
+      { id: 'Saúde', label: '💊 Saúde', icon: '💊', color: '#ef4444' },
+      { id: 'Outros', label: '📦 Outros', icon: '📦', color: '#64748b' },
+    ];
+
+    let catOverrides = {};
+    try { catOverrides = JSON.parse(localStorage.getItem('pc_cat_overrides') || '{}'); } catch (_) {}
+
+    function inferCategory(name) {
+      const s = String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (/vantajao|almoco|padaria|mercado|supermercado|ifood|restaurante|cafe|lanche|pizza|burger|acougue/.test(s)) return 'Alimentação';
+      if (/uber|99|onibus|passagem|combustivel|gasolina|estacionamento|pedagio|carro|moto/.test(s)) return 'Transporte';
+      if (/petz|zara|racao|banho|veterinario|pet/.test(s)) return 'Pet';
+      if (/limpeza|luz|agua|energia|condominio|internet casa|cassol|armario|moveis|sofa|geladeira|casa|sobrado|aluguel|gas/.test(s)) return 'Casa';
+      if (/google one|netflix|prime|spotify|internet celular|nubank|ultravioleta|icloud|assinatura|youtube|disney/.test(s)) return 'Assinaturas';
+      if (/pos graduacao|faculdade|curso|livro|escola|ingles|educacao/.test(s)) return 'Educação';
+      if (/barbearia|sapato|calca|camisa|tenis|decathlon|roupa|desodorante|protetor|perfume|academia/.test(s)) return 'Pessoal';
+      if (/farmacia|remedio|medico|consulta|dentista|exame|plano de saude/.test(s)) return 'Saúde';
+      if (/cinema|show|viagem|hotel|bar|jogo|ingresso/.test(s)) return 'Lazer';
+      return 'Outros';
+    }
+
+    function getCategoryMeta(catName) {
+      return CATEGORIES.find(c => c.id === catName) || CATEGORIES[CATEGORIES.length - 1];
+    }
+
+    function getItemCategory(type, item) {
+      if (item.category && String(item.category).trim()) return String(item.category).trim();
+      const key = `${type}_${item.id}`;
+      if (catOverrides[key]) return catOverrides[key];
+      return inferCategory(item.name);
+    }
+
+    function setCategoryOverride(type, id, category) {
+      if (!category) return;
+      catOverrides[`${type}_${id}`] = category;
+      localStorage.setItem('pc_cat_overrides', JSON.stringify(catOverrides));
+    }
+
+    function populateCategorySelects() {
+      const html = CATEGORIES.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+      document.querySelectorAll('.cat-select').forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = html;
+        if (cur && CATEGORIES.some(c => c.id === cur)) sel.value = cur;
+      });
+    }
+    populateCategorySelects();
 
     function showToast(msg, isError = false) {
       const t = document.getElementById('toast');
@@ -737,11 +943,15 @@
       if (m.activeVars.length === 0) {
         vList.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 py-2">Nenhuma parcela ou gasto variável neste mês.</p>`;
       } else {
-        vList.innerHTML = m.activeVars.map(item => `
+        vList.innerHTML = m.activeVars.map(item => {
+          const cat = getCategoryMeta(getItemCategory('var', item));
+          return `
           <div onclick="openEditVarModal('${item.id}')" class="cursor-pointer flex items-center justify-between py-2.5 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800/70 hover:border-blue-500/50 active:scale-[0.99] transition-all">
             <div class="min-w-0">
-              <div class="text-sm font-medium truncate">${item.name}</div>
+              <div class="text-sm font-medium truncate">${cat.icon} ${item.name}</div>
               <div class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                <span>${cat.id}</span>
+                <span>•</span>
                 <span>Parc. ${item.currentIdx}/${item.count}</span>
                 ${item.isLast ? '<span class="px-1.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-medium">Última!</span>' : ''}
               </div>
@@ -751,19 +961,26 @@
               <span class="text-xs text-slate-400">✏️</span>
             </div>
           </div>
-        `).join('');
+        `;
+        }).join('');
       }
 
       document.getElementById('fixed-count').textContent = state.fixedBills.length;
-      document.getElementById('month-fixed-list').innerHTML = state.fixedBills.map(b => `
+      document.getElementById('month-fixed-list').innerHTML = state.fixedBills.map(b => {
+        const cat = getCategoryMeta(getItemCategory('fixed', b));
+        return `
         <div onclick="openEditFixedModal('${b.id}')" class="cursor-pointer flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800/70 hover:border-blue-500/50 active:scale-[0.99] transition-all">
-          <span class="text-xs sm:text-sm font-medium truncate">${b.name}</span>
+          <div class="min-w-0">
+            <span class="block text-xs sm:text-sm font-medium truncate">${cat.icon} ${b.name}</span>
+            <span class="block text-[11px] text-slate-500 dark:text-slate-400">${cat.id}</span>
+          </div>
           <div class="flex items-center gap-2 shrink-0 ml-2">
             <span class="text-xs sm:text-sm font-semibold tabular-nums">${formatBRL(b.amount)}</span>
             <span class="text-xs text-slate-400">✏️</span>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function getStartYmFromDate(dateStr) {
@@ -811,6 +1028,15 @@
           </div>
         `);
       }
+      if (count > 6) {
+        const endYm = addMonths(startYm, count - 1);
+        const endInfo = formatMonthInfo(endYm);
+        rows.push(`
+          <div class="text-center text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+            + ${count - 6} parcela(s) seguinte(s) até ${endInfo.short}
+          </div>
+        `);
+      }
       document.getElementById('sim-months-list').innerHTML = rows.join('');
     }
 
@@ -819,6 +1045,7 @@
       const total = parseFloat(document.getElementById('in-amount').value);
       const count = parseInt(document.getElementById('in-installments').value, 10);
       const dateStr = document.getElementById('in-date').value;
+      const category = document.getElementById('in-var-category').value || inferCategory(desc);
 
       if (!desc || !total || total <= 0) {
         showToast('Preencha descrição e valor válido.', true);
@@ -830,7 +1057,8 @@
       const tempId = 'tmp_' + Date.now();
 
       // Atualização instantânea na tela
-      state.variables.unshift({ id: tempId, name: desc, perMonth, startYm, count });
+      state.variables.unshift({ id: tempId, name: desc, perMonth, startYm, count, category });
+      setCategoryOverride('var', tempId, category);
       saveLocalCache();
       document.getElementById('in-desc').value = '';
       document.getElementById('in-amount').value = '';
@@ -841,11 +1069,14 @@
       showToast('Salvo! Sincronizando...');
 
       enqueueSync(async () => {
-        const res = await callApi('addVariable', { name: desc, perMonth, startYm, count });
+        const res = await callApi('addVariable', { name: desc, perMonth, startYm, count, category });
         const created = [...(res.data.variables || [])].reverse().find(v =>
           v.name === desc && Number(v.perMonth) === perMonth && v.startYm === startYm && Number(v.count) === count
         );
-        if (created) tempIdMap[tempId] = created.id;
+        if (created) {
+          tempIdMap[tempId] = created.id;
+          setCategoryOverride('var', created.id, category);
+        }
         return res;
       });
     }
@@ -871,6 +1102,7 @@
       document.getElementById('edit-var-permonth').value = item.perMonth;
       document.getElementById('edit-var-count').value = item.count;
       document.getElementById('edit-var-startym').value = item.startYm;
+      document.getElementById('edit-var-category').value = getItemCategory('var', item);
       document.getElementById('edit-var-modal').classList.remove('hidden');
     }
 
@@ -884,6 +1116,7 @@
       const perMonth = parseFloat(document.getElementById('edit-var-permonth').value);
       const count = parseInt(document.getElementById('edit-var-count').value, 10);
       const startYm = document.getElementById('edit-var-startym').value;
+      const category = document.getElementById('edit-var-category').value || inferCategory(name);
 
       if (!name || isNaN(perMonth) || perMonth < 0 || !count || count < 1 || !startYm) {
         showToast('Preencha todos os campos corretamente.', true);
@@ -896,7 +1129,9 @@
         item.perMonth = perMonth;
         item.count = count;
         item.startYm = startYm;
+        item.category = category;
       }
+      setCategoryOverride('var', id, category);
       saveLocalCache();
       closeEditVarModal();
       renderAll();
@@ -904,7 +1139,8 @@
 
       enqueueSync(() => {
         const realId = tempIdMap[id] || id;
-        return callApi('updateVariable', { id: realId, name, perMonth, startYm, count });
+        setCategoryOverride('var', realId, category);
+        return callApi('updateVariable', { id: realId, name, perMonth, startYm, count, category });
       });
     }
 
@@ -961,13 +1197,15 @@
     async function saveFixedBill() {
       const name = document.getElementById('in-fixed-desc').value.trim();
       const amount = parseFloat(document.getElementById('in-fixed-amount').value);
+      const category = document.getElementById('in-fixed-category').value || inferCategory(name);
       if (!name || isNaN(amount) || amount < 0) {
         showToast('Preencha nome e valor válido.', true);
         return;
       }
 
       const tempId = 'tmp_' + Date.now();
-      state.fixedBills.push({ id: tempId, name, amount, editable: true });
+      state.fixedBills.push({ id: tempId, name, amount, category, editable: true });
+      setCategoryOverride('fixed', tempId, category);
       saveLocalCache();
       document.getElementById('in-fixed-desc').value = '';
       document.getElementById('in-fixed-amount').value = '';
@@ -976,11 +1214,14 @@
       showToast('Salvo! Sincronizando...');
 
       enqueueSync(async () => {
-        const res = await callApi('addFixedBill', { name, amount });
+        const res = await callApi('addFixedBill', { name, amount, category });
         const created = [...(res.data.fixedBills || [])].reverse().find(b =>
           b.name === name && Number(b.amount) === amount
         );
-        if (created) tempIdMap[tempId] = created.id;
+        if (created) {
+          tempIdMap[tempId] = created.id;
+          setCategoryOverride('fixed', created.id, category);
+        }
         return res;
       });
     }
@@ -991,6 +1232,7 @@
       document.getElementById('edit-fixed-id').value = item.id;
       document.getElementById('edit-fixed-name').value = item.name;
       document.getElementById('edit-fixed-amount').value = item.amount;
+      document.getElementById('edit-fixed-category').value = getItemCategory('fixed', item);
       document.getElementById('edit-fixed-modal').classList.remove('hidden');
     }
 
@@ -1002,6 +1244,7 @@
       const id = document.getElementById('edit-fixed-id').value;
       const name = document.getElementById('edit-fixed-name').value.trim();
       const amount = parseFloat(document.getElementById('edit-fixed-amount').value);
+      const category = document.getElementById('edit-fixed-category').value || inferCategory(name);
 
       if (!name || isNaN(amount) || amount < 0) {
         showToast('Preencha descrição e valor válido.', true);
@@ -1012,7 +1255,9 @@
       if (item) {
         item.name = name;
         item.amount = amount;
+        item.category = category;
       }
+      setCategoryOverride('fixed', id, category);
       saveLocalCache();
       closeEditFixedModal();
       renderAll();
@@ -1020,7 +1265,8 @@
 
       enqueueSync(() => {
         const realId = tempIdMap[id] || id;
-        return callApi('updateFixedBill', { id: realId, name, amount });
+        setCategoryOverride('fixed', realId, category);
+        return callApi('updateFixedBill', { id: realId, name, amount, category });
       });
     }
 
@@ -1066,8 +1312,302 @@
       enqueueSync(() => callApi('saveConfig', payload));
     }
 
+    let analyticsRange = 6;
+    let analyticsCatScope = 'all';
+    const chartInstances = { evolution: null, categories: null, invest: null };
+
+    function setAnalyticsRange(months) {
+      analyticsRange = months;
+      [6, 12].forEach(n => {
+        const btn = document.getElementById(`an-range-${n}`);
+        btn.className = n === months
+          ? 'px-2 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
+          : 'px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 dark:text-slate-400';
+      });
+      renderAnalytics();
+    }
+
+    function setAnalyticsCatScope(scope) {
+      analyticsCatScope = scope;
+      ['all', 'var', 'fixed'].forEach(s => {
+        const btn = document.getElementById(`an-scope-${s}`);
+        btn.className = s === scope
+          ? 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm'
+          : 'flex-1 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 dark:text-slate-400';
+      });
+      renderAnalytics();
+    }
+
+    function renderAnalytics() {
+      if (typeof Chart === 'undefined') return;
+      const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const tickColor = isDark ? '#94a3b8' : '#64748b';
+      const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.12)';
+
+      // 1. Evolução Mensal
+      const baseYm = MONTHS_ORDER[0] || state.selectedMonth;
+      const startOffset = analyticsRange === 6 ? -1 : -2;
+      const evoYms = Array.from({ length: analyticsRange }, (_, i) => addMonths(baseYm, startOffset + i));
+      const evoMetrics = evoYms.map(ym => ({ ym, info: formatMonthInfo(ym), ...getMonthMetrics(ym) }));
+
+      const varValues = evoMetrics.map(m => m.varTotal);
+      const avgVar = varValues.reduce((s, v) => s + v, 0) / (varValues.length || 1);
+      const peakVar = Math.max(...varValues, 0);
+      const minVar = Math.min(...varValues, 0);
+      document.getElementById('an-avg-var').textContent = formatBRL(avgVar);
+      document.getElementById('an-peak-var').textContent = formatBRL(peakVar);
+      document.getElementById('an-min-var').textContent = formatBRL(minVar);
+
+      if (chartInstances.evolution) chartInstances.evolution.destroy();
+      chartInstances.evolution = new Chart(document.getElementById('chart-evolution'), {
+        type: 'bar',
+        data: {
+          labels: evoMetrics.map(m => m.info.short),
+          datasets: [
+            {
+              label: 'Fixos',
+              data: evoMetrics.map(m => Number(m.fixedTotal.toFixed(2))),
+              backgroundColor: '#64748b',
+              borderRadius: 4,
+              stack: 'costs',
+            },
+            {
+              label: 'Variáveis',
+              data: evoMetrics.map(m => Number(m.varTotal.toFixed(2))),
+              backgroundColor: '#f59e0b',
+              borderRadius: 4,
+              stack: 'costs',
+            },
+            {
+              label: 'Saldo Livre',
+              data: evoMetrics.map(m => Number(m.freeBalance.toFixed(2))),
+              type: 'line',
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16,185,129,0.15)',
+              tension: 0.3,
+              pointRadius: 3,
+              borderWidth: 2,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: { label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}` }
+            }
+          },
+          scales: {
+            x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+            y: {
+              ticks: { color: tickColor, font: { size: 10 }, callback: v => 'R$ ' + Math.round(v) },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+
+      // 2. Gastos por Categoria (mês selecionado)
+      const selYm = state.selectedMonth || baseYm;
+      const selInfo = formatMonthInfo(selYm);
+      document.getElementById('an-cat-month-lbl').textContent = selInfo.short;
+      const mSel = getMonthMetrics(selYm);
+
+      const catTotals = {};
+      if (analyticsCatScope === 'all' || analyticsCatScope === 'var') {
+        for (const item of mSel.activeVars) {
+          const catId = getItemCategory('var', item);
+          catTotals[catId] = (catTotals[catId] || 0) + Number(item.perMonth || 0);
+        }
+      }
+      if (analyticsCatScope === 'all' || analyticsCatScope === 'fixed') {
+        for (const b of state.fixedBills) {
+          const catId = getItemCategory('fixed', b);
+          catTotals[catId] = (catTotals[catId] || 0) + Number(b.amount || 0);
+        }
+      }
+
+      const catEntries = Object.entries(catTotals)
+        .map(([id, total]) => ({ ...getCategoryMeta(id), total }))
+        .sort((a, b) => b.total - a.total);
+      const catGrandTotal = catEntries.reduce((s, c) => s + c.total, 0);
+
+      if (chartInstances.categories) chartInstances.categories.destroy();
+      chartInstances.categories = new Chart(document.getElementById('chart-categories'), {
+        type: 'doughnut',
+        data: {
+          labels: catEntries.length ? catEntries.map(c => c.label) : ['Sem gastos'],
+          datasets: [{
+            data: catEntries.length ? catEntries.map(c => Number(c.total.toFixed(2))) : [1],
+            backgroundColor: catEntries.length ? catEntries.map(c => c.color) : ['#cbd5e1'],
+            borderWidth: 0,
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: { position: 'right', labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  if (!catEntries.length) return 'Sem dados';
+                  const pct = catGrandTotal > 0 ? ((ctx.parsed / catGrandTotal) * 100).toFixed(1) : 0;
+                  return `${ctx.label}: ${formatBRL(ctx.parsed)} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const catListEl = document.getElementById('an-cat-list');
+      if (!catEntries.length) {
+        catListEl.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400">Nenhum gasto registrado para este filtro.</p>`;
+      } else {
+        catListEl.innerHTML = catEntries.map(c => {
+          const pct = catGrandTotal > 0 ? (c.total / catGrandTotal) * 100 : 0;
+          return `
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-medium">${c.label}</span>
+                <span class="tabular-nums font-semibold">${formatBRL(c.total)} <span class="text-slate-400 font-normal">(${pct.toFixed(0)}%)</span></span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-950 overflow-hidden">
+                <div class="h-full rounded-full" style="width: ${pct.toFixed(1)}%; background-color: ${c.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 3. Onde Sai Mais Dinheiro (Top 5 do Mês + Comprometido Futuro)
+      const allMonthItems = [
+        ...mSel.activeVars.map(v => ({
+          name: v.name,
+          amount: v.perMonth,
+          sub: `${getCategoryMeta(getItemCategory('var', v)).icon} Variável (${v.currentIdx}/${v.count})`
+        })),
+        ...state.fixedBills.map(b => ({
+          name: b.name,
+          amount: b.amount,
+          sub: `${getCategoryMeta(getItemCategory('fixed', b)).icon} Fixo`
+        }))
+      ].sort((a, b) => b.amount - a.amount).slice(0, 5);
+
+      document.getElementById('an-top-month').innerHTML = allMonthItems.length
+        ? allMonthItems.map((it, idx) => `
+            <div class="flex items-center justify-between py-1.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 text-xs">
+              <div class="min-w-0">
+                <span class="font-semibold text-slate-400 mr-1.5">#${idx + 1}</span>
+                <span class="font-medium truncate">${it.name}</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 ml-1.5">${it.sub}</span>
+              </div>
+              <span class="font-semibold tabular-nums shrink-0 ml-2">${formatBRL(it.amount)}</span>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-slate-500">Sem gastos no mês.</p>`;
+
+      const committedItems = state.variables.map(v => {
+        const diff = monthDiff(v.startYm, selYm);
+        const remainingCount = diff < 0 ? v.count : Math.max(0, v.count - diff);
+        const remainingTotal = remainingCount * Number(v.perMonth || 0);
+        return { ...v, remainingCount, remainingTotal };
+      }).filter(v => v.remainingCount > 0 && v.count > 1)
+        .sort((a, b) => b.remainingTotal - a.remainingTotal);
+
+      const totalCommitted = committedItems.reduce((s, v) => s + v.remainingTotal, 0);
+      document.getElementById('an-total-committed').textContent = formatBRL(totalCommitted);
+      document.getElementById('an-top-committed').innerHTML = committedItems.length
+        ? committedItems.slice(0, 5).map(v => `
+            <div class="flex items-center justify-between py-1.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 text-xs">
+              <div class="min-w-0">
+                <span class="font-medium truncate">${getCategoryMeta(getItemCategory('var', v)).icon} ${v.name}</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 ml-1.5">${v.remainingCount}x de ${formatBRL(v.perMonth)}</span>
+              </div>
+              <span class="font-semibold tabular-nums text-amber-600 dark:text-amber-400 shrink-0 ml-2">${formatBRL(v.remainingTotal)}</span>
+            </div>
+          `).join('')
+        : `<p class="text-xs text-slate-500">Nenhuma compra parcelada ativa.</p>`;
+
+      // 4. Projeção de Investimentos (Aportes vs Rendimento)
+      const rate = parseFloat(document.getElementById('an-yield-rate').value) || 0.0085;
+      const monthlyInvest = mSel.invest;
+      document.getElementById('an-monthly-invest').textContent = formatBRL(monthlyInvest);
+      document.getElementById('an-invest-pct').textContent = state.config.investPct;
+
+      const invLabels = [];
+      const invPrincipal = [];
+      const invWithYield = [];
+      let accPrincipal = 0;
+      let accYield = 0;
+      for (let i = 1; i <= 24; i++) {
+        accPrincipal += monthlyInvest;
+        accYield = (accYield + monthlyInvest) * (1 + rate);
+        if (i <= 12) {
+          invLabels.push(`${i}m`);
+          invPrincipal.push(Number(accPrincipal.toFixed(2)));
+          invWithYield.push(Number(accYield.toFixed(2)));
+        }
+        if (i === 6) document.getElementById('an-inv-6').textContent = formatBRL(accYield);
+        if (i === 12) document.getElementById('an-inv-12').textContent = formatBRL(accYield);
+        if (i === 24) document.getElementById('an-inv-24').textContent = formatBRL(accYield);
+      }
+
+      if (chartInstances.invest) chartInstances.invest.destroy();
+      chartInstances.invest = new Chart(document.getElementById('chart-invest'), {
+        type: 'line',
+        data: {
+          labels: invLabels,
+          datasets: [
+            {
+              label: 'Com Rendimento',
+              data: invWithYield,
+              borderColor: '#3b82f6',
+              backgroundColor: 'rgba(59,130,246,0.15)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 2,
+              borderWidth: 2,
+            },
+            {
+              label: 'Só Aportes',
+              data: invPrincipal,
+              borderColor: '#94a3b8',
+              borderDash: [4, 4],
+              tension: 0.3,
+              pointRadius: 0,
+              borderWidth: 1.5,
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { labels: { color: tickColor, boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: { label: ctx => `${ctx.dataset.label}: ${formatBRL(ctx.parsed.y)}` }
+            }
+          },
+          scales: {
+            x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { display: false } },
+            y: {
+              ticks: { color: tickColor, font: { size: 10 }, callback: v => 'R$ ' + Math.round(v / 1000) + 'k' },
+              grid: { color: gridColor }
+            }
+          }
+        }
+      });
+    }
+
     function switchTab(tab) {
-      ['overview', 'add', 'projection', 'settings'].forEach(t => {
+      ['overview', 'add', 'projection', 'analytics', 'settings'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         const nav = document.getElementById(`nav-${t}`);
         nav.classList.toggle('text-blue-600', t === tab);
@@ -1076,6 +1616,7 @@
         nav.classList.toggle('dark:text-slate-400', t !== tab);
       });
       if (tab === 'add') updateSimPreview();
+      if (tab === 'analytics') renderAnalytics();
     }
 
     function renderAll() {
@@ -1084,6 +1625,9 @@
       renderProjection();
       renderSettings();
       updateSimPreview();
+      if (!document.getElementById('tab-analytics').classList.contains('hidden')) {
+        renderAnalytics();
+      }
     }
 
     // Initialize login screen state and instant cache-first auto-login
